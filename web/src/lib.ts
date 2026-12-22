@@ -5,6 +5,8 @@ const DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "s
 const FEST = ["01-01", "01-06", "05-01", "08-15", "10-12", "11-01", "12-06", "12-08", "12-25"];
 export const eur = (cents: number, d = 2) =>
   (cents / 100).toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: "always" } as Intl.NumberFormatOptions) + " €";
+/** El cargo entero y, si va a medias, tu parte entre paréntesis: «20,00 € (10,00 €)». */
+export const both = (full: number, mine: number, d = 2) => eur(full, d) + (full === mine ? "" : ` (${eur(mine, d)})`);
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const sum = <T,>(a: T[], f: (x: T) => number) => a.reduce((t, x) => t + f(x), 0);
 
@@ -18,7 +20,7 @@ export const lastDay = (m: number) => new Date(Date.UTC(Math.floor(m / 12), (m %
 export const firstColumn = (m: number) => (utc(iso(m, 1)).getUTCDay() + 6) % 7;
 export const isRed = (s: string) => utc(s).getUTCDay() === 0 || FEST.includes(s.slice(5));
 export const longDate = (s: string, today: string) => `${dayNum(s)} de ${MES[ym(s) % 12]}${s.slice(0, 4) === today.slice(0, 4) ? "" : " de " + s.slice(0, 4)}`;
-const days = (from: string, to: string) => Math.round((+utc(to) - +utc(from)) / 864e5);
+export const days = (from: string, to: string) => Math.round((+utc(to) - +utc(from)) / 864e5);
 /** Suma días y no sale de los límites del calendario. */
 export const addDays = (d: string, n: number, min: string, max: string) => {
   const to = new Date(+utc(d) + n * 864e5).toISOString().slice(0, 10);

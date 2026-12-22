@@ -5,9 +5,10 @@ export type Sub = {
   estimated: boolean; trial: boolean; free: boolean; cancel_requested: boolean; amount_cents: number; currency: string; eur_cents: number;
   mine_cents: number; month_cents: number; year_cents: number; active: boolean; next_on: string | null;
 };
-export type Ev = { day: string; subscription_id: number; cents: number; status: "charged" | "review" | "passed" | "skipped" | "expected" };
+/** `cents` es tu parte y `full_cents` el cargo entero, el que llega a la tarjeta. */
+export type Ev = { day: string; subscription_id: number; cents: number; full_cents: number; status: "charged" | "review" | "passed" | "skipped" | "expected" };
 export type Paid = { subscription_id: number; day: string; cents: number; full_cents: number; by_hand: boolean };
-export type Notice = { key: string; kind: "cancel" | "periodic" | "soon" | "renew"; subscription_id: number; day: string; cents: number };
+export type Notice = { key: string; kind: "cancel" | "periodic" | "soon" | "renew"; subscription_id: number; day: string; cents: number; full_cents: number };
 export type Decision = {
   id: number; kind: "price_change" | "unknown" | "unexpected"; previous_cents: number | null; subscription_id: number | null;
   charged_on: string; eur_cents: number; amount_cents: number; currency: string; descriptor: string;

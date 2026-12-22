@@ -5,7 +5,7 @@ pub mod store;
 
 use auth::{check_bot, cookie, WebAuth};
 use axum::{
-    extract::{DefaultBodyLimit, Path, Request, State},
+    extract::{DefaultBodyLimit, Path, Query, Request, State},
     http::{header, HeaderMap, HeaderName, HeaderValue, StatusCode},
     middleware::{from_fn_with_state, Next},
     response::{IntoResponse, Response},
@@ -76,8 +76,13 @@ async fn update(State(a): S, Path(id): Path<i64>, Json(i): Json<SubInput>) -> Re
     store::update_sub(&mut a.db(), a.today(), id, &i)?;
     Ok(StatusCode::NO_CONTENT)
 }
-async fn remove(State(a): S, Path(id): Path<i64>) -> Res<StatusCode> {
-    store::delete_sub(&mut a.db(), a.today(), id)?;
+#[derive(Deserialize)]
+struct Remove {
+    #[serde(default)]
+    with_charges: bool,
+}
+async fn remove(State(a): S, Path(id): Path<i64>, Query(q): Query<Remove>) -> Res<StatusCode> {
+    store::delete_sub(&mut a.db(), a.today(), id, q.with_charges)?;
     Ok(StatusCode::NO_CONTENT)
 }
 #[derive(Deserialize)]

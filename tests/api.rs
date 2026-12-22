@@ -91,12 +91,34 @@ async fn price_rise_waits_for_the_person() {
     assert_eq!(o["subscriptions"][0]["eur_cents"], 1399);
     assert_eq!(events(&o, "2026-11")[0]["cents"], 1299);
     assert_eq!(events(&o, "2027-01")[0]["cents"], 1399);
-    // Con historial no se borra: se da de baja.
+    // Con historial no se borra sin pedirlo: se puede dar de baja.
     assert_eq!(call(&a, "DELETE", &format!("/api/subscriptions/{id}"), Value::Null).await.0, StatusCode::CONFLICT);
     assert_eq!(call(&a, "PUT", &format!("/api/subscriptions/{id}/active"), json!({"active": false})).await.0, StatusCode::NO_CONTENT);
     let o = overview(&a).await;
     assert!(events(&o, "2027-01").is_empty());
     assert_eq!(o["year_cents"], 0);
+}
+
+#[tokio::test]
+async fn deleting_with_charges_takes_only_its_own() {
+    let a = open_app();
+    let gone = add(&a, sub("Netflix", 1299, 1, "2026-10-08")).await;
+    add(&a, sub("Spotify", 1099, 1, "2026-12-10")).await;
+    call(&a, "POST", "/bot/charges", charge("m1", "NETFLIX", 1299, "2026-11-08")).await;
+    let (_, r) = call(&a, "POST", "/bot/charges", charge("m2", "NETFLIX", 1399, "2026-12-08")).await;
+    assert_eq!(r["decision_kind"], "price_change");
+    call(&a, "POST", "/bot/charges", charge("m3", "SPOTIFY", 1099, "2026-12-10")).await;
+    let path = format!("/api/subscriptions/{gone}");
+    for q in ["", "?with_charges=false"] {
+        assert_eq!(call(&a, "DELETE", &format!("{path}{q}"), Value::Null).await.0, StatusCode::CONFLICT);
+    }
+    assert_eq!(overview(&a).await["paid"].as_array().unwrap().len(), 3);
+    assert_eq!(call(&a, "DELETE", &format!("{path}?with_charges=true"), Value::Null).await.0, StatusCode::NO_CONTENT);
+    let o = overview(&a).await;
+    let left = |k: &str| o[k].as_array().unwrap().len();
+    assert_eq!((left("subscriptions"), left("paid"), left("decisions")), (1, 1, 0));
+    assert_eq!(o["paid"][0]["cents"], 1099);
+    assert_eq!(call(&a, "DELETE", &format!("{path}?with_charges=true"), Value::Null).await.0, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
@@ -162,6 +184,7 @@ async fn notices_can_be_dismissed() {
     add(&a, sub("Lejana", 1000, 1, "2026-12-10")).await;
     let o = overview(&a).await;
     assert_eq!(o["notices"].as_array().unwrap().len(), 1);
+    assert_eq!(o["notices"][0]["full_cents"], o["subscriptions"][0]["eur_cents"]);
     assert_eq!(call(&a, "POST", "/api/notices/dismiss", json!({"key": o["notices"][0]["key"]})).await.0, StatusCode::NO_CONTENT);
     assert!(overview(&a).await["notices"].as_array().unwrap().is_empty());
     assert_eq!(call(&a, "DELETE", "/api/notices/dismiss", json!({"key": o["notices"][0]["key"]})).await.0, StatusCode::NO_CONTENT);
@@ -321,6 +344,8 @@ async fn only_confirmed_charges_are_spent_and_can_be_undone() {
     let id = add(&a, s).await;
     let o = overview(&a).await;
     assert_eq!((spent(&o), events(&o, "2026-12")[0]["status"].clone()), (0, json!("passed")));
+    // Va a medias: se ve el cargo entero junto a tu parte.
+    assert_eq!((events(&o, "2026-12")[0]["full_cents"].clone(), events(&o, "2026-12")[0]["cents"].clone()), (json!(3499), json!(1750)));
 
     for _ in 0..2 {
         assert_eq!(say(&a, id, "2026-12-14", json!({"paid": true})).await, StatusCode::NO_CONTENT);
@@ -333,6 +358,7 @@ async fn only_confirmed_charges_are_spent_and_can_be_undone() {
     assert_eq!(say(&a, id, "2026-12-14", json!({"paid": true, "eur_cents": 3000})).await, StatusCode::NO_CONTENT);
     let o = overview(&a).await;
     assert_eq!((spent(&o), o["subscriptions"][0]["eur_cents"].clone()), (1500, json!(3499)));
+    assert_eq!((events(&o, "2026-12")[0]["full_cents"].clone(), events(&o, "2027-01")[0]["full_cents"].clone()), (json!(3000), json!(3499)));
 
     // «No» sustituye al «sí», no suma y no vuelve a salir como pendiente.
     assert_eq!(say(&a, id, "2026-12-14", json!({"paid": false})).await, StatusCode::NO_CONTENT);

@@ -2,7 +2,7 @@
 
 Tus suscripciones en un solo sitio: cuánto te cuestan al mes y al año, qué día se cobran y cuánto llevas pagado. Lo instalas en tu servidor y los datos se quedan ahí.
 
-![Mosaico](docs/mosaico.png)
+![Subs en marcha: mosaico, almanaque, gastado e iconos propios](docs/subs.gif)
 
 - **Mosaico:** el gasto del mes o del año, con cada suscripción a su tamaño.
 - **Almanaque:** qué día se cobra cada una.
@@ -12,9 +12,7 @@ Tus suscripciones en un solo sitio: cuánto te cuestan al mes y al año, qué d�
 
 Está en español y suma en euros. Los cobros en otra moneda se guardan con su importe en euros.
 
-<p><img src="docs/almanaque.png" width="32%" alt="Almanaque"> <img src="docs/gastado.png" width="32%" alt="Gastado"> <img src="docs/icono.png" width="32%" alt="Subir un icono"></p>
-
-Las capturas usan datos inventados.
+El vídeo usa datos inventados.
 
 ## Instalar
 

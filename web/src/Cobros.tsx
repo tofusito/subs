@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Ev, Overview, Paid, Sub } from "./api";
-import { Badge, Cross, Dialog } from "./bits";
-import { asText, cents, eur, longDate, MES, missing, sum, ym } from "./lib";
+import { Badge, Cross, Dialog, Price, Total } from "./bits";
+import { asText, cents, dayNum, eur, inkFor, longDate, MES, missing, ym } from "./lib";
 
 /** La pregunta de un cobro previsto que ya ha llegado. */
 export function Ask({ s, e, today, onOpen, onAnswer }: { s: Sub; e: Ev; today: string; onOpen?: () => void; onAnswer: (paid: boolean) => void }) {
-  const when = e.day === today ? "hoy" : `el ${longDate(e.day, today)}`, text = <><small>{when[0].toUpperCase() + when.slice(1)}{e.cents > 0 ? <>, <span className="n">{eur(e.cents)}</span></> : ", sin importe"}</small></>;
+  const when = e.day === today ? "hoy" : `el ${longDate(e.day, today)}`, text = <><small>{when[0].toUpperCase() + when.slice(1)}{e.cents > 0 ? <>, <span className="n"><Price full={e.full_cents} mine={e.cents} /></span></> : ", sin importe"}</small></>;
   return (
     <div className="ask">
       {onOpen ? <button onClick={onOpen}><Badge s={s} /><span>{s.name}{text}</span></button> : <span>¿Te lo han cobrado?{text}</span>}
@@ -15,19 +15,23 @@ export function Ask({ s, e, today, onOpen, onAnswer }: { s: Sub; e: Ev; today: s
   );
 }
 
-/** Lo que llevas pagado de una suscripción, cobro a cobro. */
-export function History({ data, sub, onRemove }: { data: Overview; sub: Sub; onRemove: (p: Paid) => void }) {
+/** Los cobros de una suscripción: los meses de alrededor con su día, lo que llevas pagado y la lista. */
+export function History({ data, sub, onRemove, onPay }: { data: Overview; sub: Sub; onRemove: (p: Paid) => void; onPay: () => void }) {
   const [all, setAll] = useState(false);
-  const paid = data.paid.filter(p => p.subscription_id === sub.id);
-  if (!paid.length) return null;
-  const from = paid[0].day, list = paid.map((p, i) => ({ p, up: i ? p.full_cents - paid[i - 1].full_cents : 0 })).reverse();
+  const paid = data.paid.filter(p => p.subscription_id === sub.id), now = ym(data.today);
+  const events = data.events.filter(e => e.subscription_id === sub.id && e.status !== "skipped");
+  const months = Array.from({ length: 12 }, (_, i) => { const m = now - 8 + i, own = events.filter(e => ym(e.day) === m); return { m, e: own.find(e => e.status === "charged" || e.status === "review") ?? own[0] }; });
+  const list = paid.map((p, i) => ({ p, up: i ? p.full_cents - paid[i - 1].full_cents : 0 })).reverse();
   return (
     <section className="hist">
-      <p>Llevas pagados <b className="n">{eur(sum(paid, p => p.cents))}</b> desde {MES[ym(from) % 12]}{from.slice(0, 4) !== data.today.slice(0, 4) && ` de ${from.slice(0, 4)}`}</p>
-      <ul>{(all ? list : list.slice(0, 3)).map(({ p, up }) => <li key={p.day + p.full_cents}><span>{longDate(p.day, data.today)}{up !== 0 && <small>{up > 0 ? "Subió" : "Bajó"} <span className="n">{eur(Math.abs(up))}</span></small>}</span>
-        <span className="n"><b>{eur(p.cents)}</b>{p.cents !== p.full_cents && <small>de {eur(p.full_cents)}</small>}</span>
-        {p.by_hand && <button className="x" aria-label={`Quitar el cobro del ${longDate(p.day, data.today)}`} onClick={() => onRemove(p)}><Cross /></button>}</li>)}</ul>
-      {!all && list.length > 3 && <button className="link" onClick={() => setAll(true)}>Ver los {list.length} cobros</button>}
+      <div className="bar"><h3>Cobros</h3><button className="link" onClick={onPay}>Apuntar uno</button></div>
+      <div className="mon" aria-hidden="true">{months.map(({ m, e }) => <span key={m} className={m === now ? "cur" : ""}>
+        <i className={!e ? "no" : e.status === "charged" || e.status === "review" ? "paid" : e.day <= data.today ? "hold" : "next"} style={{ "--k": sub.color, "--ki": inkFor(sub.color) } as CSSProperties}>{e && dayNum(e.day)}</i>{MES[m % 12].slice(0, 3)}</span>)}</div>
+      <p>{paid.length ? <>Llevas pagados <b className="n"><Total of={paid} /></b> desde {MES[ym(paid[0].day) % 12]}{paid[0].day.slice(0, 4) !== data.today.slice(0, 4) && ` de ${paid[0].day.slice(0, 4)}`}</> : "Aún no has confirmado ninguno"}</p>
+      {paid.length > 0 && <button className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Ocultar la lista" : paid.length === 1 ? "Ver el cobro" : `Ver los ${paid.length} cobros`}</button>}
+      {all && <ul>{list.map(({ p, up }) => <li key={p.day + p.full_cents}><span>{longDate(p.day, data.today)}{up !== 0 && <small>{up > 0 ? "Subió" : "Bajó"} <span className="n">{eur(Math.abs(up))}</span></small>}</span>
+        <span className="n"><b><Price full={p.full_cents} mine={p.cents} /></b></span>
+        {p.by_hand && <button className="x" aria-label={`Quitar el cobro del ${longDate(p.day, data.today)}`} onClick={() => onRemove(p)}><Cross /></button>}</li>)}</ul>}
     </section>
   );
 }

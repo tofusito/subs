@@ -33,6 +33,8 @@ export function Form({ data, sub, from, hint, onSave, onClose }: {
   const file = useRef<HTMLInputElement>(null);
   const [dirty, setDirty] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // Cualquier edición, también las de botón, vuelve a pedir confirmación antes de cerrar.
+  const touch = () => { setDirty(true); setLeaving(false); };
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const chosen = icon ?? guess(name);
@@ -55,9 +57,9 @@ export function Form({ data, sub, from, hint, onSave, onClose }: {
       });
     } catch (err) { setError((err as Error).message); setBusy(false); }
   }
-  const pick = (id: string) => { setDirty(true); setIcon(id); setColor(ICONS[id]?.color ?? "#24406E"); setPicture(null); setOdd(""); };
+  const pick = (id: string) => { touch(); setIcon(id); setColor(ICONS[id]?.color ?? "#24406E"); setPicture(null); setOdd(""); };
   const own = chosen.startsWith("data:");
-  const wear = (p: Picture) => { setDirty(true); setPicture(p); setIcon(render(p)); setColor(p.ground); };
+  const wear = (p: Picture) => { touch(); setPicture(p); setIcon(render(p)); setColor(p.ground); };
   async function upload(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     e.target.value = ""; // Así se puede volver a elegir la misma.
@@ -67,12 +69,12 @@ export function Form({ data, sub, from, hint, onSave, onClose }: {
   }
   const list = Object.keys(ICONS).sort((a, b) => +!!ICONS[b].generic - +!!ICONS[a].generic);
   if (ICONS[chosen]) list.sort((a, b) => +(b === chosen) - +(a === chosen));
-  const setPart = (v: string) => { setShare(v); setDirty(true); };
-  const leave = () => (dirty && !leaving ? setLeaving(true) : onClose());
+  const setPart = (v: string) => { setShare(v); touch(); };
+  const leave = () => { if (dirty && !leaving) setLeaving(true); else onClose(); };
   const bp = cents(share), full = currency === "EUR" ? cents(amount) : cents(euro);
   return (
     <Dialog write={!sub} title={sub ? `Editar ${sub.name}` : "Añadir suscripción"} onClose={leave} head={<Badge s={{ icon: chosen, name, color: shown, ink: inkFor(shown) }} />}>
-      <form onSubmit={submit} onChange={() => { setDirty(true); setLeaving(false); }}>
+      <form onSubmit={submit} onChange={touch}>
         <label className="wide">Nombre<input value={name} onChange={e => setName(e.target.value)} required maxLength={60} autoComplete="off" /></label>
         <details className="wide"><summary>Elegir o subir un icono</summary>
           <div className="own">

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from "react";
 import type { Ev, Overview, Sub } from "./api";
-import { Badge, Line } from "./bits";
-import { addDays, cadence, cap, dayNum, eur, firstColumn, iso, isRed, lastDay, MES, missing, soon, sum, weekday, ym } from "./lib";
+import { Badge, Line, Price, Total } from "./bits";
+import { addDays, both, cadence, cap, dayNum, eur, firstColumn, iso, isRed, lastDay, MES, missing, soon, sum, weekday, ym } from "./lib";
 
 const STATUS: Record<Ev["status"], string> = { charged: "Cobrado", review: "Cobrado, por decidir", passed: "Sin confirmar", skipped: "No se cobró", expected: "Previsto" };
 const STEP: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -29,14 +29,14 @@ export function Almanaque({ data, on, day, onDay, onOpen }: { data: Overview; on
     const to = addDays(day, STEP[e.key], data.from, data.to);
     if (to !== day) { keyed.current = true; onDay(to); }
   };
-  const price = (e: Ev, d = 2) => (e.status === "skipped" ? "" : missing(subs.get(e.subscription_id)!) && e.cents === 0 ? "Sin importe" : eur(e.cents, d));
+  const price = (e: Ev) => (e.status === "skipped" ? "" : missing(subs.get(e.subscription_id)!) && e.cents === 0 ? "Sin importe" : both(e.full_cents, e.cents));
   const row = (e: Ev, lead?: boolean) => { const s = subs.get(e.subscription_id)!; return (
-    <button onClick={() => onOpen(s)}>{lead && <span className={isRed(e.day) ? "num red" : "num"}>{dayNum(e.day)}</span>}<Badge s={s} unsure={s.estimated && e.status === "expected"} /><span>{s.name}<small>{s.trial && e.day === s.anchor && e.status === "expected" ? "Se acaba la prueba" : s.estimated && e.status === "expected" ? "Por confirmar" : STATUS[e.status]}{s.every_months > 1 && `, ${cadence(s.every_months)}`}</small></span><b className="n">{price(e)}</b></button>); };
+    <button onClick={() => onOpen(s)}>{lead && <span className={isRed(e.day) ? "num red" : "num"}>{dayNum(e.day)}</span>}<Badge s={s} unsure={s.estimated && e.status === "expected"} /><span>{s.name}<small>{s.trial && e.day === s.anchor && e.status === "expected" ? "Se acaba la prueba" : s.estimated && e.status === "expected" ? "Por confirmar" : STATUS[e.status]}{s.every_months > 1 && `, ${cadence(s.every_months)}`}</small></span><b className="n">{e.cents > 0 ? <Price full={e.full_cents} mine={e.cents} /> : price(e)}</b></button>); };
   return (
     <div className="alm">
       <section>
         <div className="ch">
-          <div><h1>{cap(MES[month % 12])} {Math.floor(month / 12)}</h1><p>{count ? <>Se cobran <b className="n">{eur(sum(list, e => e.cents))}</b> en {count} {count === 1 ? "cobro" : "cobros"}</> : "Sin cobros"}</p></div>
+          <div><h1>{cap(MES[month % 12])} {Math.floor(month / 12)}</h1><p>{count ? <>Se cobran <b className="n"><Total of={list} /></b> en {count} {count === 1 ? "cobro" : "cobros"}</> : "Sin cobros"}</p></div>
           <div>{day !== data.today && <button className="btn sml" onClick={() => onDay(data.today)}>Hoy</button>}<button className="nav" aria-label="Mes anterior" disabled={month <= min} onClick={() => first(month - 1)}><Line d="M15 5l-7 7 7 7" /></button><button className="nav" aria-label="Mes siguiente" disabled={month >= max} onClick={() => first(month + 1)}><Line d="M9 5l7 7-7 7" /></button></div>
         </div>
         <div className="gr" ref={grid} onKeyDown={move}>
@@ -45,7 +45,7 @@ export function Almanaque({ data, on, day, onDay, onOpen }: { data: Overview; on
           {Array.from({ length: lastDay(month) }, (_, i) => { const d = iso(month, i + 1), hits = list.filter(e => e.day === d); return (
             <button key={d} tabIndex={d === day ? 0 : -1} aria-pressed={d === day} aria-label={`${i + 1} de ${MES[month % 12]}${hits.map(e => `, ${subs.get(e.subscription_id)!.name} ${price(e)}`).join("")}`} onClick={() => onDay(d)}>
               <span className={`num${isRed(d) ? " red" : ""}${d === data.today ? " now" : ""}`}>{i + 1}</span>
-              {hits.length > 0 && <span className="c">{hits.slice(0, 3).map((e, n) => { const s = subs.get(e.subscription_id)!; return <Badge key={n} s={s} unsure={s.estimated && e.status === "expected"} />; })}{sum(hits, e => e.cents) > 0 && <b className="n">{eur(sum(hits, e => e.cents), sum(hits, e => e.cents) >= 10000 ? 0 : 2)}</b>}</span>}
+              {hits.length > 0 && <span className="c">{hits.slice(0, 3).map((e, n) => { const s = subs.get(e.subscription_id)!; return <Badge key={n} s={s} unsure={s.estimated && e.status === "expected"} />; })}{sum(hits, e => e.cents) > 0 && <b className="n"><Total of={hits} d={sum(hits, e => e.full_cents) >= 10000 ? 0 : 2} /></b>}</span>}
             </button>); })}
           {Array.from({ length: (7 - ((firstColumn(month) + lastDay(month)) % 7)) % 7 }, (_, i) => <div key={"z" + i} className="e" />)}
         </div>

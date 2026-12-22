@@ -1,19 +1,22 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Overview, Sub } from "./api";
-import { Glyph, useSaved } from "./bits";
-import { type Box, cadence, dayNum, eur, MES, missing, squarify, sum, ym } from "./lib";
+import { Glyph, Price, Total, useSaved } from "./bits";
+import { type Box, both, cadence, dayNum, eur, MES, missing, squarify, sum, ym } from "./lib";
 
 type Share = { id: string; name: string; color: string; ink: string; v: number };
 const sectorShares = (data: Overview, on: Sub[]): Share[] =>
   data.sectors.map(k => ({ ...k, v: sum(on.filter(s => s.sector_id === k.id), s => s.year_cents) })).filter(k => k.v).sort((a, b) => b.v - a.v);
 
-/* Cómo se escribe una pieza según el hueco que le toca. "corta" es la que no puede enseñar el nombre entero. */
-const face = (name: string, w: number, h: number) => {
-  const wide = (t: string) => t.length * 7.4, text = wide(name), word = Math.max(...name.split(" ").map(wide));
-  return w >= 150 && h >= 140 ? "t" : h >= 80 && w >= text + 20 ? "t sm" : h >= 40 && w >= text + 62 ? "t row" : h >= 60 && w >= word + 62 ? "t row wrap" : h >= 24 && w >= text + 120 ? "t row line" : "corta";
+/* Cómo se escribe una pieza según el hueco que le toca. "corta" es la que no puede enseñar el nombre entero, o las dos cifras si va a medias. */
+const face = (s: Sub, w: number, h: number) => {
+  const wide = (t: string) => t.length * 7.4, price = s.share_bp < 10000 ? wide(both(...yearly(s))) : 0;
+  const text = Math.max(wide(s.name), price), word = Math.max(...s.name.split(" ").map(wide), price);
+  return w >= 150 && h >= 140 ? "t" : h >= 80 && w >= text + 20 ? "t sm" : h >= 40 && w >= text + 62 ? "t row" : h >= 60 && w >= word + 62 ? "t row wrap" : h >= 24 && w >= wide(s.name) + Math.max(120, price + 62) ? "t row line" : "corta";
 };
+/** Un año entero de cargo y tu parte. */
+const yearly = (s: Sub): [number, number] => [s.share_bp < 10000 ? (s.eur_cents * 12) / s.every_months : s.year_cents, s.year_cents];
 type Item = { s: Sub; k: Share; v: number };
-const cut = (tiles: Box<Item>[]) => tiles.filter(t => face(t.s.name, t.w - 4, t.h - 4) === "corta").length;
+const cut = (tiles: Box<Item>[]) => tiles.filter(t => face(t.s, t.w - 4, t.h - 4) === "corta").length;
 /* De tres repartos del sector, gana el que deja más nombres enteros; a igualdad, el más cuadrado. */
 const arrange = (subs: Item[], x: number, y: number, w: number, h: number) => {
   const all = sum(subs, i => i.v), sorted = [...subs].sort((a, b) => b.v - a.v);
@@ -31,7 +34,7 @@ export function Mosaico({ data, on, onOpen }: { data: Overview; on: Sub[]; onOpe
   }, []);
   const shares = sectorShares(data, on), total = sum(on, s => s.year_cents), div = monthly ? 12 : 1, low = shares[shares.length - 1];
   const now = ym(data.today), ids = new Set(on.map(s => s.id));
-  const charged = sum(data.events.filter(e => ym(e.day) === now && ids.has(e.subscription_id)), e => e.cents);
+  const charged = data.events.filter(e => ym(e.day) === now && ids.has(e.subscription_id));
   // El área sigue al gasto, con un mínimo para que la más barata también se pueda leer y pulsar. El importe escrito es siempre el real.
   const paid = on.filter(s => s.year_cents), px = size.w < 600 ? 10500 : 12000;
   const base = (total * px) / (size.w * size.h || 1), cap = total / (paid.length * 2 || 1);
@@ -49,19 +52,19 @@ export function Mosaico({ data, on, onOpen }: { data: Overview; on: Sub[]; onOpe
       <div className="top">
         <h1>{eur(total / div)} al {period}</h1>
         <div className="seg" role="group" aria-label="Periodo"><button aria-pressed={monthly} onClick={() => setPeriod("mes")}>Mes</button><button aria-pressed={!monthly} onClick={() => setPeriod("año")}>Año</button></div>
-        <p>{!shares.length ? "Aún no hay importes que sumar" : monthly ? <>Las que no son mensuales van repartidas. En {MES[now % 12]} se cobran <span className="n">{eur(charged)}</span></>
+        <p>{!shares.length ? "Aún no hay importes que sumar" : monthly ? <>Las que no son mensuales van repartidas. En {MES[now % 12]} se cobran <span className="n"><Total of={charged} /></span></>
           : shares.length === 1 ? `Todo en ${low.name}` : <>Donde más, {shares[0].name} con <span className="n">{eur(shares[0].v)}</span>. Donde menos, {low.name} con <span className="n">{eur(low.v)}</span></>}
           {lost.length > 0 && `. Falta el importe de ${lost.map(s => s.name).join(", ")}`}</p>
       </div>
       <div className="map" ref={box}>
         {tiles.map(({ s, k, x, y, w, h }) => {
-          const v = s.year_cents / div, fits = face(s.name, w - 4, h - 4), big = fits === "t", look = fits === "corta" ? (h < 80 ? "t row" : "t sm") : fits;
+          const v = s.year_cents / div, full = yearly(s)[0] / div, fits = face(s, w - 4, h - 4), big = fits === "t", look = fits === "corta" ? (h < 80 ? "t row" : "t sm") : fits;
           const style = { "--k": k.color, "--ki": k.ink, left: x + 2, top: y + 2, width: w - 4, height: h - 4, "--g": Math.max(22, Math.min(60, Math.min(w, h) * 0.26)) + "px", "--z": Math.max(15, Math.min(60, w * 0.15, h * 0.2)) + "px" } as CSSProperties;
           return (
-            <button key={s.id} style={style} className={look} onClick={() => onOpen(s)} aria-label={`${s.name}, ${eur(v)} al ${period}`}>
+            <button key={s.id} style={style} className={look} onClick={() => onOpen(s)} aria-label={`${s.name}, ${eur(full)} al ${period}${full === v ? "" : `, tu parte ${eur(v)}`}`}>
               <Glyph {...s} />
-              <div><span>{s.name}</span><b>{eur(v, v >= 10000 ? 0 : 2)}</b>
-                {big && s.every_months > 1 && <em>{monthly ? `${eur(s.mine_cents)} ${cadence(s.every_months)}` : s.next_on && `el ${dayNum(s.next_on)} de ${MES[ym(s.next_on) % 12]}`}</em>}</div>
+              <div><span>{s.name}</span><b><Price full={full} mine={v} d={full >= 10000 ? 0 : 2} /></b>
+                {big && s.every_months > 1 && <em>{monthly ? `${both(s.eur_cents, s.mine_cents)} ${cadence(s.every_months)}` : s.next_on && `el ${dayNum(s.next_on)} de ${MES[ym(s.next_on) % 12]}`}</em>}</div>
             </button>
           );
         })}

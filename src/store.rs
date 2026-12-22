@@ -302,17 +302,20 @@ pub fn end_sub(c: &mut Connection, today: NaiveDate, id: i64, ended: Option<Naiv
     let t = c.transaction()?;
     let s = sub(&t, id)?;
     t.execute("UPDATE subscriptions SET ended_on=?,cancel_requested=0 WHERE id=?", params![ended, id])?;
-    let text = if ended.is_some() { format!("{} queda dada de baja.", s.name) } else { format!("{} vuelve a contar.", s.name) };
+    let text = if ended.is_some() { format!("{} ya no cuenta.", s.name) } else { format!("{} vuelve a contar.", s.name) };
     log(&t, today, Actor::Person, &text)?;
     t.commit()?;
     Ok(())
 }
-pub fn delete_sub(c: &mut Connection, today: NaiveDate, id: i64) -> Res<()> {
+/// Con cobros guardados solo se borra si se pide expresamente, y entonces se van con ella.
+pub fn delete_sub(c: &mut Connection, today: NaiveDate, id: i64, with_charges: bool) -> Res<()> {
     let t = c.transaction()?;
     let s = sub(&t, id)?;
-    if t.query_row("SELECT count(*) FROM charges WHERE subscription_id=?", [id], |r| r.get::<_, i64>(0))? > 0 {
-        return Err(Error::conflict("Tiene cobros guardados. Dala de baja para conservar el historial."));
+    if !with_charges && t.query_row("SELECT count(*) FROM charges WHERE subscription_id=? AND status<>'ignored'", [id], |r| r.get::<_, i64>(0))? > 0 {
+        return Err(Error::conflict("Tiene cobros guardados. Elige qué hacer con ellos."));
     }
+    t.execute("DELETE FROM decisions WHERE charge_id IN (SELECT id FROM charges WHERE subscription_id=?)", [id])?;
+    t.execute("DELETE FROM charges WHERE subscription_id=?", [id])?;
     t.execute("DELETE FROM subscriptions WHERE id=?", [id])?;
     log(&t, today, Actor::Person, &format!("Has borrado {}.", s.name))?;
     t.commit()?;
@@ -677,7 +680,9 @@ fn paid(c: &Connection) -> Res<Vec<Paid>> {
 pub struct Event {
     pub day: NaiveDate,
     pub subscription_id: i64,
+    /// Tu parte y el cargo entero, que es el que llega a la tarjeta.
     pub cents: i64,
+    pub full_cents: i64,
     /// charged, review (cobrado pero por decidir), passed (sin confirmar), skipped (no se cobró) o expected
     pub status: &'static str,
 }
@@ -691,14 +696,14 @@ pub fn events(c: &Connection, today: NaiveDate, from: NaiveDate, to: NaiveDate) 
         let real: Vec<_> = charges.iter().filter(|x| x.subscription_id == s.id).collect();
         for x in &real {
             if (from..=to).contains(&x.day) {
-                out.push(Event { day: x.day, subscription_id: s.id, cents: x.cents, status: if x.review { "review" } else { "charged" } });
+                out.push(Event { day: x.day, subscription_id: s.id, cents: x.cents, full_cents: x.full_cents, status: if x.review { "review" } else { "charged" } });
             }
         }
         for d in s.due(from, to) {
             if !real.iter().any(|x| x.due.is_some_and(|due| near(due, d))) {
                 let gone = skipped.iter().any(|(id, due)| *id == s.id && near(*due, d));
-                let cents = if gone { 0 } else { s.mine(s.price_at(d).eur_cents) };
-                out.push(Event { day: d, subscription_id: s.id, cents, status: if gone { "skipped" } else if d < today { "passed" } else { "expected" } });
+                let full = if gone { 0 } else { s.price_at(d).eur_cents };
+                out.push(Event { day: d, subscription_id: s.id, cents: s.mine(full), full_cents: full, status: if gone { "skipped" } else if d < today { "passed" } else { "expected" } });
             }
         }
     }
@@ -715,7 +720,7 @@ pub fn unanswered(c: &Connection, today: NaiveDate) -> Res<Value> {
         .filter(|e| matches!(e.status, "passed" | "expected"))
         .map(|e| {
             let s = all.iter().find(|s| s.id == e.subscription_id).expect("todo evento viene de una suscripción");
-            json!({"subscription_id": s.id, "name": s.name, "day": e.day, "eur_cents": s.price_at(e.day).eur_cents, "mine_cents": e.cents})
+            json!({"subscription_id": s.id, "name": s.name, "day": e.day, "eur_cents": e.full_cents, "mine_cents": e.cents})
         })
         .collect();
     Ok(v.into())
@@ -786,7 +791,7 @@ fn notices(c: &Connection, today: NaiveDate, all: &[Sub], ahead: &[Event]) -> Re
         };
         let key = format!("{kind}:{}:{}", s.id, e.day);
         if !gone.contains(&key) {
-            out.push((kind != "cancel" && kind != "renew", json!({"key": key, "kind": kind, "subscription_id": s.id, "day": e.day, "days": days, "cents": e.cents, "this_month": this_month})));
+            out.push((kind != "cancel" && kind != "renew", json!({"key": key, "kind": kind, "subscription_id": s.id, "day": e.day, "days": days, "cents": e.cents, "full_cents": e.full_cents, "this_month": this_month})));
         }
     }
     out.sort_by_key(|x| x.0);

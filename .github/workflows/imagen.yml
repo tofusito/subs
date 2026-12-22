@@ -5,29 +5,41 @@ on:
   pull_request:
 permissions:
   contents: read
-  packages: write
-env:
-  IMAGE: ghcr.io/${{ github.repository }}
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { arch: amd64, runner: ubuntu-latest }
           - { arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
+    permissions: { contents: read, packages: write }
     steps:
+      - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - run: docker build -t "$IMAGE:${{ matrix.arch }}" . # incluye las pruebas
       - if: github.event_name == 'push'
-        run: |
-          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push "$IMAGE:${{ matrix.arch }}"
+        run: | # el registro rechaza a veces la primera subida de un paquete nuevo
+          for i in 1 2 3 4 5; do
+            echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin &&
+              docker push "$IMAGE:${{ matrix.arch }}" && exit 0
+            [ $i = 5 ] || sleep $((i * 10))
+          done
+          exit 1
+        env: { TOKEN: "${{ github.token }}" }
   publish:
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
+    permissions: { packages: write }
     steps:
+      - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - run: |
-          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:amd64" "$IMAGE:arm64"
+          for i in 1 2 3 4 5; do
+            echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin &&
+              docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:amd64" "$IMAGE:arm64" && exit 0
+            [ $i = 5 ] || sleep $((i * 10))
+          done
+          exit 1
+        env: { TOKEN: "${{ github.token }}" }
