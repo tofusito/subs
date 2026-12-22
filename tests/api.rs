@@ -178,6 +178,17 @@ async fn provisional_far_charge_and_its_duplicate() {
 }
 
 #[tokio::test]
+async fn every_charge_left_this_month_has_its_notice() {
+    let a = open_app();
+    add(&a, sub("Mañana", 1911, 1, "2026-12-23")).await;
+    add(&a, sub("Fin de mes", 299, 1, "2026-12-31")).await;
+    add(&a, sub("Semestral de enero", 2099, 6, "2027-01-10")).await;
+    add(&a, sub("Mensual de enero", 1000, 1, "2026-12-10")).await;
+    let o = overview(&a).await;
+    assert_eq!(o["notices"].as_array().unwrap().iter().map(|n| n["day"].as_str().unwrap()).collect::<Vec<_>>(), ["2026-12-23", "2026-12-31", "2027-01-10"]);
+}
+
+#[tokio::test]
 async fn notices_can_be_dismissed() {
     let a = open_app();
     add(&a, sub("Anual", 7199, 12, "2025-12-28")).await;

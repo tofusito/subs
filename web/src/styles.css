@@ -33,7 +33,7 @@ svg.l{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .add{margin-left:auto;display:inline-flex;align-items:center;gap:8px;min-height:44px}
 .av{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:32px}.av>p{font-weight:600}
 .av ul{display:flex;flex-wrap:wrap;gap:8px}
-.av li{display:flex;align-items:center;background:#fff;border-radius:14px}.av li.todo{background:#FFF1C9}
+.av li{display:flex;align-items:center;background:#fff;border-radius:14px}.av li.todo{background:#FFF1C9}.av li.then{background:none;padding-left:8px;font-weight:600}
 .go{display:flex;align-items:center;gap:12px;padding:8px 4px 8px 8px;font-size:15px;line-height:1.3;border-radius:14px;color:var(--mut)}.todo .go{padding-right:16px}
 .go b{display:flex;gap:8px;color:var(--fg);font-weight:600}.go>span:last-child{white-space:nowrap}
 

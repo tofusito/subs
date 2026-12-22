@@ -772,7 +772,7 @@ pub fn overview(c: &Connection, today: NaiveDate) -> Res<Value> {
     }))
 }
 
-/// Lo que merece un aviso arriba: lo que no llega todos los meses y lo que cae en una semana.
+/// Lo que merece un aviso arriba: todo lo que queda este mes, lo de la semana que viene y lo que no llega todos los meses.
 fn notices(c: &Connection, today: NaiveDate, all: &[Sub], ahead: &[Event]) -> Res<Vec<Value>> {
     let mut q = c.prepare("SELECT key FROM dismissed")?;
     let gone = q.query_map([], |r| r.get(0))?.collect::<Result<Vec<String>, _>>()?;
@@ -786,7 +786,7 @@ fn notices(c: &Connection, today: NaiveDate, all: &[Sub], ahead: &[Event]) -> Re
             // El primer cobro tras la prueba: hay que decidir antes si se sigue.
             _ if s.trial && e.day == s.anchor => if days <= 30 { "renew" } else { continue },
             (_, true) if this_month || days <= 30 => "periodic",
-            (_, false) if days <= 7 => "soon",
+            (_, false) if this_month || days <= 7 => "soon",
             _ => continue,
         };
         let key = format!("{kind}:{}:{}", s.id, e.day);

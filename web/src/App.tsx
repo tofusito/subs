@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, Locked, pendingOf, type Decision, type Ev, type Overview, type Sub, type SubInput } from "./api";
+import { Fragment, useCallback, useEffect, useState } from "react";
+import { api, Locked, pendingOf, type Decision, type Ev, type Notice, type Overview, type Sub, type SubInput } from "./api";
 import { Almanaque } from "./Almanaque";
 import { Badge, Cross, Dialog, ICONS, Line, Price, Total, useSaved } from "./bits";
 import { Pay } from "./Cobros";
@@ -57,6 +57,9 @@ export function App() {
   const on = data.subscriptions.filter(s => s.active), ended = data.subscriptions.filter(s => !s.active);
   const ids = new Set(on.map(s => s.id));
   const rest = data.events.filter(e => e.status === "expected" && ym(e.day) === ym(data.today) && ids.has(e.subscription_id));
+  // Primero lo que hay que decidir. Después los cobros por fecha, y los que ya no son de este mes, con su mes delante.
+  const notices = data.notices.filter(n => ids.has(n.subscription_id));
+  const later = (n?: Notice) => n && (n.kind === "soon" || n.kind === "periodic") && ym(n.day) !== ym(data.today) ? ym(n.day) : 0;
   const todo = on.filter(s => s.estimated && !s.free), free = on.filter(s => s.free);
   const goto = (d: string) => { setView("almanaque"); setDay(d); };
   const active = (s: Sub, on: boolean) => act(["PUT", `/subscriptions/${s.id}/active`, { active: on }], { text: on ? `${s.name} vuelve a contar` : `${s.name} ya no cuenta`, undo: ["PUT", `/subscriptions/${s.id}/active`, { active: !on }] });
@@ -86,10 +89,11 @@ export function App() {
           <p>{!rest.length ? `En ${MES[ym(data.today) % 12]} no queda ningún cobro` : <>En {MES[ym(data.today) % 12]} {rest.length === 1 ? "queda un cobro" : `quedan ${rest.length} cobros`}, <span className="n"><Total of={rest} /></span></>}</p>
           <ul>
             {data.decisions.map(d => <li key={"d" + d.id} className="todo"><button className="go" onClick={() => setOpen({ kind: "decide", id: d.id })}><Badge s={byId(d.subscription_id) ?? { icon: "", name: "?", color: "#24406E", ink: "#FFFFFF" }} /><span><b>{byId(d.subscription_id)?.name ?? "Cobro desconocido"}<span className="n">{eur(d.eur_cents)}</span></b>{{ price_change: "No coincide con lo previsto", unknown: "Dime qué es", unexpected: "Fuera de fecha" }[d.kind]}</span></button></li>)}
-            {data.notices.filter(n => ids.has(n.subscription_id)).map(n => { const s = byId(n.subscription_id)!; return (
-              <li key={n.key}><button className="go" onClick={() => n.kind === "renew" ? setOpen({ kind: "sub", id: s.id }) : goto(n.day)}><Badge s={s} unsure={s.estimated} /><span><b>{s.name}{!missing(s) && <span className="n"><Price full={n.full_cents} mine={n.cents} /></span>}</b>
+            {notices.map((n, i) => { const s = byId(n.subscription_id)!, m = later(n); return (<Fragment key={n.key}>
+              {m > 0 && m !== later(notices[i - 1]) && <li className="then">En {MES[m % 12]}</li>}
+              <li><button className="go" onClick={() => n.kind === "renew" ? setOpen({ kind: "sub", id: s.id }) : goto(n.day)}><Badge s={s} unsure={s.estimated} /><span><b>{s.name}{!missing(s) && <span className="n"><Price full={n.full_cents} mine={n.cents} /></span>}</b>
                 {n.kind === "renew" ? `Gratis hasta el ${longDate(n.day, data.today)}. Decide si sigues` : n.kind === "cancel" ? `Date de baja antes del ${longDate(n.day, data.today)}` : s.estimated ? `${cap(soon(n.day, data.today))}, por confirmar` : `${cap(soon(n.day, data.today))}${s.every_months > 1 ? `, ${cadence(s.every_months)}` : ""}`}</span></button>
-                <button className="x" aria-label={`Quitar aviso de ${s.name}`} onClick={() => act(["POST", "/notices/dismiss", { key: n.key }], { text: `Aviso de ${s.name} quitado`, undo: ["DELETE", "/notices/dismiss", { key: n.key }] })}><Cross /></button></li>); })}
+                <button className="x" aria-label={`Quitar aviso de ${s.name}`} onClick={() => act(["POST", "/notices/dismiss", { key: n.key }], { text: `Aviso de ${s.name} quitado`, undo: ["DELETE", "/notices/dismiss", { key: n.key }] })}><Cross /></button></li></Fragment>); })}
           </ul>
         </section>
         <main>{view === "mosaico" ? <Mosaico data={data} on={on} onOpen={s => setOpen({ kind: "sub", id: s.id })} /> : view === "gastado" ? <Gastado data={data} onOpen={s => setOpen({ kind: "sub", id: s.id })} onAnswer={answer} /> : <Almanaque data={data} on={on} day={day || data.today} onDay={setDay} onOpen={s => setOpen({ kind: "sub", id: s.id })} />}</main>
