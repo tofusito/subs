@@ -1,103 +1,103 @@
 # Subs
 
-Tus suscripciones en un solo sitio: cuánto te cuestan al mes y al año, qué día se cobran y cuánto llevas pagado. Lo instalas en tu servidor y los datos se quedan ahí.
+All your subscriptions in one place: what they cost per month and per year, which day they are charged and how much you have paid so far. You install it on your own server and the data stays there.
 
-![Subs en marcha: mosaico, almanaque, gastado e iconos propios](docs/subs.gif)
+![Subs in action: treemap, calendar, spending and custom icons](docs/subs.gif)
 
-- **Mosaico:** el gasto del mes o del año, con cada suscripción a su tamaño.
-- **Almanaque:** qué día se cobra cada una.
-- **Gastado:** lo que has pagado de verdad, por sector y por suscripción.
-- **Tus iconos:** más de 70 incluidos, y puedes subir cualquier imagen. Se recorta, se centra y se comprime sola.
-- **Gastos a medias, pruebas gratis y pagos anuales:** cuentan como toca.
+- **Treemap (Mosaico):** this month's or this year's spending, with each subscription drawn to size.
+- **Calendar (Almanaque):** which day each one is charged.
+- **Spent (Gastado):** what you have actually paid, by sector and by subscription.
+- **Your icons:** more than 70 included, and you can upload any image. It is cropped, centered and compressed for you.
+- **Shared costs, free trials and yearly payments:** each one counts as it should.
 
-Está en español y suma en euros. Los cobros en otra moneda se guardan con su importe en euros.
+The interface is in Spanish and totals are in euros. Charges in other currencies are saved with their amount in euros.
 
-El vídeo usa datos inventados.
+The video uses made-up data.
 
-## Instalar
+## Install
 
-Necesitas Docker con Compose.
+You need Docker with Compose.
 
-1. Descarga el proyecto:
+1. Download the project:
 
    ```sh
    git clone https://github.com/tofusito/subs.git && cd subs
    ```
 
-2. Crea tu configuración y escribe una contraseña de 12 caracteres o más en `.env`:
+2. Create your configuration and set a password of 12 characters or more in `.env`:
 
    ```sh
    cp .env.example .env
    ```
 
-3. Arranca:
+3. Start it:
 
    ```sh
    docker compose up -d
    ```
 
-Ábrelo en `http://<tu-servidor>:8080`. Empieza vacío.
+Open `http://<your-server>:8080`. It starts empty.
 
-Si no hay imagen para tu equipo, Docker la construye ahí mismo. Tarda unos minutos y ejecuta las pruebas.
+If there is no image for your machine, Docker builds it there. That takes a few minutes and runs the tests.
 
-## Abrirlo fuera de casa
+## Use it away from home
 
-La contraseña viaja sin cifrar por HTTP. Fuera de tu red, ponlo detrás de un proxy con HTTPS (Caddy, Traefik, Nginx o un túnel) que envíe `X-Forwarded-Proto: https`.
+Over HTTP, the password travels unencrypted. Outside your network, put Subs behind an HTTPS proxy (Caddy, Traefik, Nginx or a tunnel) that sends `X-Forwarded-Proto: https`.
 
-Si usas Cloudflare Access, puede sustituir a la contraseña: en `compose.yaml`, cambia `SUBS_PASSWORD` por `ACCESS_TEAM_DOMAIN` (`tu-equipo.cloudflareaccess.com`) y `ACCESS_AUD`.
+Cloudflare Access can replace the password: in `compose.yaml`, swap `SUBS_PASSWORD` for `ACCESS_TEAM_DOMAIN` (`your-team.cloudflareaccess.com`) and `ACCESS_AUD`.
 
-## Actualizar
+## Update
 
 ```sh
 git pull && docker compose pull && docker compose up -d
 ```
 
-Si construyes la imagen tú, usa `docker compose up -d --build`.
+If you build the image yourself, use `docker compose up -d --build`.
 
-## Copias de seguridad
+## Backups
 
-Cada día se guarda una copia en `/data/copias`, dentro del volumen, y se conservan 14. Para sacarlas a la carpeta actual:
+A backup is saved every day in `/data/copias`, inside the volume, and the last 14 are kept. To copy them to the current folder:
 
 ```sh
 docker compose cp subs:/data/copias .
 ```
 
-`docker compose down -v` borra el volumen con todos los datos.
+`docker compose down -v` deletes the volume and all your data.
 
-## Configuración
+## Configuration
 
-| Variable | Para qué |
+| Variable | What it does |
 |---|---|
-| `SUBS_PASSWORD` | Contraseña para entrar. Al cambiarla se cierran todas las sesiones. |
-| `TZ` | Zona horaria. Por defecto, `Europe/Madrid`. |
-| `PORT` | Puerto en tu servidor. Por defecto, `8080`. |
-| `SUBS_BOT_TOKEN` | Clave del bot, de 32 caracteres o más. Sin ella el bot no entra. |
+| `SUBS_PASSWORD` | Password to sign in. Changing it closes every session. |
+| `TZ` | Time zone. Defaults to `Europe/Madrid`. |
+| `PORT` | Port on your server. Defaults to `8080`. |
+| `SUBS_BOT_TOKEN` | Token for the bot, 32 characters or more. Without it, the bot cannot sign in. |
 
-`SUBS_PASSWORD_FILE` y `SUBS_BOT_TOKEN_FILE` leen el valor de un archivo, por ejemplo un secreto de Docker.
+`SUBS_PASSWORD_FILE` and `SUBS_BOT_TOKEN_FILE` read the value from a file, such as a Docker secret.
 
-## Conectar un bot
+## Connect a bot
 
-Con `SUBS_BOT_TOKEN`, un asistente compatible con MCP puede usar `http://<tu-servidor>:8080/mcp` con la cabecera `Authorization: Bearer <clave>`. Puede:
+With `SUBS_BOT_TOKEN` set, any assistant that supports MCP can use `http://<your-server>:8080/mcp` with the header `Authorization: Bearer <token>`. It can:
 
-- ver las suscripciones y los próximos cobros;
-- preguntarte si te han cobrado algo y guardar tu respuesta;
-- registrar un cobro que ha visto en el banco o en el correo.
+- see your subscriptions and upcoming charges;
+- ask you whether something was charged and save your answer;
+- record a charge it has seen in your bank or email.
 
-Si un cobro no cuadra, lo deja para que decidas tú. El bot no puede editar ni borrar, y nunca mueve dinero.
+If a charge does not match, it is left for you to decide. The bot cannot edit or delete anything, and it never moves money.
 
-## Desarrollo
+## Development
 
-Rust (Axum, SQLite) y React. `docker build -t subs .` compila y ejecuta las pruebas.
+Rust (Axum, SQLite) and React. `docker build -t subs .` compiles it and runs the tests.
 
-Para verlo con datos inventados:
+To try it with made-up data:
 
 ```sh
-docker run --rm -p 127.0.0.1:8080:8080 -e SUBS_DEV=1 -e SUBS_TODAY=2026-12-22 -e SUBS_BOT_TOKEN=clave-de-prueba-con-mas-de-32-letras subs
+docker run --rm -p 127.0.0.1:8080:8080 -e SUBS_DEV=1 -e SUBS_TODAY=2026-12-22 -e SUBS_BOT_TOKEN=test-token-with-more-than-32-letters subs
 python3 tests/demo.py http://127.0.0.1:8080
 ```
 
-`SUBS_DEV=1` abre la web sin contraseña. No lo uses con tus datos.
+`SUBS_DEV=1` opens the web app without a password. Do not use it with your own data.
 
-## Licencia
+## License
 
-[MIT](LICENSE). Las fuentes Gabarito e Instrument Sans llevan la licencia OFL (en `web/public/fonts`). Los logotipos vienen de [Simple Icons](https://simpleicons.org) y son marcas de sus dueños.
+[MIT](LICENSE). The Gabarito and Instrument Sans fonts are under the OFL license (in `web/public/fonts`). Logos come from [Simple Icons](https://simpleicons.org) and are trademarks of their owners.

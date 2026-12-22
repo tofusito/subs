@@ -12,7 +12,7 @@ import { Mosaico } from "./Mosaico";
 
 type Open = { kind: "sub" | "edit"; id: number } | { kind: "new"; from?: Decision; hint?: Hint } | { kind: "decide"; id: number } | { kind: "pay"; id: number; day: string } | null;
 type Call = [method: string, path: string, body?: unknown];
-/** Para empezar con un toque: lo que suele tener casi todo el mundo, con su sector. */
+/** A one-tap start: what almost everyone has, with its sector. */
 const COMMON = { netflix: "ocio", spotify: "ocio", youtube: "ocio", playstation: "ocio", openai: "ia", icloud: "nube", movil: "movil", gym: "salud", seguro: "otros" };
 type Done = { text: string; undo?: Call };
 
@@ -41,7 +41,7 @@ export function App() {
     return () => clearTimeout(t);
   }, [done]);
   const close = () => setOpen(null);
-  /** Guarda, vuelve a leer y lo confirma abajo. Si falla, se dice y nada se da por guardado. */
+  /** Saves, reads again and confirms at the bottom. If it fails, it says so and nothing counts as saved. */
   const act = async ([method, path, body]: Call, then?: Done) => {
     close(); setDone(null);
     try { await api(method, path, body); await load(); setDone(then ?? null); } catch (e) { fail(e); }
@@ -57,13 +57,13 @@ export function App() {
   const on = data.subscriptions.filter(s => s.active), ended = data.subscriptions.filter(s => !s.active);
   const ids = new Set(on.map(s => s.id));
   const rest = data.events.filter(e => e.status === "expected" && ym(e.day) === ym(data.today) && ids.has(e.subscription_id));
-  // Primero lo que hay que decidir. Después los cobros por fecha, y los que ya no son de este mes, con su mes delante.
+  // First, what needs a decision. Then charges by date, and those after this month with their month in front.
   const notices = data.notices.filter(n => ids.has(n.subscription_id));
   const later = (n?: Notice) => n && (n.kind === "soon" || n.kind === "periodic") && ym(n.day) !== ym(data.today) ? ym(n.day) : 0;
   const todo = on.filter(s => s.estimated && !s.free), free = on.filter(s => s.free);
   const goto = (d: string) => { setView("almanaque"); setDay(d); };
   const active = (s: Sub, on: boolean) => act(["PUT", `/subscriptions/${s.id}/active`, { active: on }], { text: on ? `${s.name} vuelve a contar` : `${s.name} ya no cuenta`, undo: ["PUT", `/subscriptions/${s.id}/active`, { active: !on }] });
-  /** Deshacer deja el día como estaba: con su importe, como no cobrado o sin contestar. */
+  /** Undo leaves the day as it was: with its amount, as not charged or unanswered. */
   const answered = (s: Sub, day: string, text: string): Done => {
     const path = `/subscriptions/${s.id}/charges/${day}`, old = data.paid.find(p => p.subscription_id === s.id && p.day === day);
     const no = data.events.some(e => e.subscription_id === s.id && e.day === day && e.status === "skipped");
@@ -107,7 +107,7 @@ export function App() {
       {open?.kind === "sub" && sub && <Detail key="sub" data={data} sub={sub} onClose={close} onEdit={() => setOpen({ kind: "edit", id: sub.id })}
         onActive={on => active(sub, on)}
         onDelete={async withCharges => {
-          // Si no se puede, la ficha se queda abierta con los datos al día.
+          // If it cannot be deleted, the card stays open with fresh data.
           try { await api("DELETE", `/subscriptions/${sub.id}${withCharges ? "?with_charges=true" : ""}`); } catch (e) { await load(); throw e; }
           close(); await load(); setDone({ text: `${sub.name}, borrada` });
         }}

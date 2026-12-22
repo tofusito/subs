@@ -36,7 +36,7 @@ pub fn open(path: &str) -> rusqlite::Result<Connection> {
     let c = Connection::open(path)?;
     c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA temp_store=MEMORY;")?;
     c.execute_batch(include_str!("schema.sql"))?;
-    // Tu parte de un cobro ya hecho. Vacía mientras valga la de ahora; se fija al cambiarla (`update_sub`).
+    // Your share of a past charge. Empty while the current one applies; it is fixed when that changes (`update_sub`).
     if c.query_row("SELECT count(*) FROM pragma_table_info('charges') WHERE name='share_bp'", [], |r| r.get::<_, i64>(0))? == 0 {
         c.execute_batch("ALTER TABLE charges ADD COLUMN share_bp INTEGER")?;
     }
@@ -57,12 +57,12 @@ pub fn euros(cents: i64) -> String {
     format!("{},{:02} €", cents / 100, cents % 100)
 }
 
-/// La firma de los pases de esta instalación.
+/// Signs this installation's passes.
 pub fn session_key(c: &Connection) -> rusqlite::Result<Vec<u8>> {
     c.query_row("SELECT secret FROM session_key", [], |r| r.get(0))
 }
 
-// ---------- suscripciones ----------
+// ---------- subscriptions ----------
 
 #[derive(Serialize, Clone)]
 pub struct Price {
@@ -86,12 +86,12 @@ pub struct Sub {
     pub share_bp: i64,
     pub match_text: String,
     pub note: String,
-    /// Algún dato (día o importe) está sin confirmar. Un importe de cero significa «no lo sé».
+    /// Some detail (day or amount) is unconfirmed. A zero amount means "unknown".
     pub estimated: bool,
     pub cancel_requested: bool,
-    /// Gratis hasta `anchor`, su primer cobro. Hasta entonces no suma.
+    /// Free until `anchor`, its first charge. It does not count until then.
     pub trial: bool,
-    /// Del más antiguo al más reciente. Nunca vacío.
+    /// Oldest to newest. Never empty.
     pub prices: Vec<Price>,
 }
 impl Sub {
@@ -104,7 +104,7 @@ impl Sub {
     fn free(&self, today: NaiveDate) -> bool {
         self.trial && today < self.anchor
     }
-    /// Tu parte de un año entero, redondeada una sola vez.
+    /// Your share of a full year, rounded only once.
     fn year(&self, today: NaiveDate) -> i64 {
         if self.free(today) { 0 } else { self.mine(per_year(self.price_at(today).eur_cents, self.every_months)) }
     }
@@ -149,9 +149,9 @@ pub struct SubInput {
     pub anchor: NaiveDate,
     pub amount_cents: i64,
     pub currency: String,
-    /// Obligatorio si la moneda no es el euro.
+    /// Required when the currency is not the euro.
     pub eur_cents: Option<i64>,
-    /// Desde cuándo vale el importe. Al crear se ignora: vale desde el primer cobro.
+    /// When the amount starts to apply. Ignored on creation: it applies from the first charge.
     pub price_from: Option<NaiveDate>,
     #[serde(default)]
     pub account: String,
@@ -191,7 +191,7 @@ fn check_year(d: NaiveDate) -> Res<()> {
     if (2000..=2100).contains(&d.year()) { Ok(()) } else { Err(Error::bad("La fecha no es válida.")) }
 }
 const MAX_PICTURE: usize = 24 * 1024;
-/// El nombre de un icono del catálogo, nada, o una imagen propia ya encogida por la web. Nunca SVG.
+/// The name of a catalog icon, nothing, or a custom image already shrunk by the web app. Never SVG.
 fn check_icon(icon: &str) -> Res<()> {
     let Some(data) = icon.strip_prefix("data:") else {
         let known = icon.len() <= 40 && icon.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
@@ -275,17 +275,17 @@ pub fn update_sub(c: &mut Connection, today: NaiveDate, id: i64, i: &SubInput) -
         params![i.name.trim(), i.icon, i.color, i.ink, i.sector_id, i.every_months, i.anchor, i.account.trim(), i.share_bp, i.match_text.trim(), i.estimated, i.note.trim(), i.trial, id],
     )?;
     if old.share_bp != i.share_bp {
-        // Lo ya pagado se pagó con la parte de entonces.
+        // What is already paid was paid with the share of that time.
         t.execute("UPDATE charges SET share_bp=? WHERE subscription_id=? AND share_bp IS NULL", params![old.share_bp, id])?;
     }
     let p = old.price_at(today);
     if (p.amount_cents, p.currency.as_str(), p.eur_cents) != (i.amount_cents, i.currency.as_str(), eur) {
-        // Corregir un dato provisional no es una subida: el importe viejo nunca fue bueno.
+        // Correcting a provisional detail is not a price rise: the old amount was never right.
         let from = if old.estimated || old.free(today) {
             t.execute("DELETE FROM prices WHERE subscription_id=?", [id])?;
             i.anchor
         } else {
-            // Antes de su primer precio no hay nada que conservar: sin esto, el viejo volvería ese día.
+            // There is nothing to keep before its first price: without this, the old one would come back that day.
             i.price_from.unwrap_or(today).max(old.prices[0].valid_from)
         };
         set_price(&t, id, from, i.amount_cents, &i.currency, eur)?;
@@ -297,7 +297,7 @@ pub fn update_sub(c: &mut Connection, today: NaiveDate, id: i64, i: &SubInput) -
     t.commit()?;
     Ok(())
 }
-/// `Some(fecha)` la da de baja ese día; `None` la recupera.
+/// `Some(date)` cancels it on that day; `None` brings it back.
 pub fn end_sub(c: &mut Connection, today: NaiveDate, id: i64, ended: Option<NaiveDate>) -> Res<()> {
     let t = c.transaction()?;
     let s = sub(&t, id)?;
@@ -307,7 +307,7 @@ pub fn end_sub(c: &mut Connection, today: NaiveDate, id: i64, ended: Option<Naiv
     t.commit()?;
     Ok(())
 }
-/// Con cobros guardados solo se borra si se pide expresamente, y entonces se van con ella.
+/// With saved charges, it is only deleted when asked explicitly, and they go with it.
 pub fn delete_sub(c: &mut Connection, today: NaiveDate, id: i64, with_charges: bool) -> Res<()> {
     let t = c.transaction()?;
     let s = sub(&t, id)?;
@@ -322,7 +322,7 @@ pub fn delete_sub(c: &mut Connection, today: NaiveDate, id: i64, with_charges: b
     Ok(())
 }
 
-// ---------- cobros ----------
+// ---------- charges ----------
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -337,7 +337,7 @@ pub struct ChargeInput {
     pub subscription_id: Option<i64>,
 }
 
-/// Registra un cobro ya hecho. Repetir la misma petición devuelve el mismo resultado sin duplicar nada.
+/// Records a charge already made. Repeating the same request returns the same result and duplicates nothing.
 pub fn record_charge(c: &mut Connection, today: NaiveDate, i: &ChargeInput) -> Res<Value> {
     let eur = check_money(i.amount_cents, &i.currency, i.eur_cents)?;
     for (v, max) in [(&i.source, 40), (&i.external_id, 200), (&i.descriptor, 200)] {
@@ -372,7 +372,7 @@ pub fn record_charge(c: &mut Connection, today: NaiveDate, i: &ChargeInput) -> R
             all.iter().filter(|s| !s.match_text.is_empty() && text.contains(&format!(" {} ", normalize(&s.match_text)))).collect()
         }
     };
-    // Con varias candidatas no se adivina: decide la persona.
+    // With several candidates it does not guess: the person decides.
     let s = if let [one] = found[..] { Some(one) } else { None };
     let due = match s {
         Some(s) => free_due(&t, s, i.charged_on)?,
@@ -410,19 +410,19 @@ pub fn record_charge(c: &mut Connection, today: NaiveDate, i: &ChargeInput) -> R
     Ok(out)
 }
 
-/// Origen de los cobros que confirma la persona, en la web o a través del bot.
+/// Source of the charges the person confirms, in the web app or through the bot.
 const BY_HAND: &str = "manual";
 
-/// Lo que contesta la persona a «¿te han cobrado esto?».
+/// The person's answer to "were you charged for this?".
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Answer {
     pub paid: bool,
-    /// El cobro entero en euros, si no fue el previsto. No cambia el precio de la suscripción.
+    /// The full charge in euros, if it was not the expected one. It does not change the subscription's price.
     pub eur_cents: Option<i64>,
 }
-/// Guarda la respuesta de un día. Repetirla no duplica y contestar otra cosa la sustituye.
-/// Nunca toca un cobro que venga de otro origen ni los datos de la suscripción.
+/// Saves the answer for a day. Repeating it does not duplicate, and a different answer replaces it.
+/// Never touches a charge from another source or the subscription's details.
 pub fn answer(c: &mut Connection, today: NaiveDate, who: Actor, id: i64, day: NaiveDate, a: &Answer) -> Res<()> {
     check_year(day)?;
     if day > today {
@@ -449,7 +449,7 @@ pub fn answer(c: &mut Connection, today: NaiveDate, who: Actor, id: i64, day: Na
     if a.paid {
         let p = s.price_at(planned.unwrap_or(day));
         let eur = a.eur_cents.unwrap_or(p.eur_cents);
-        // Con otro importe solo se sabe lo que salió en euros.
+        // With another amount, only what was paid in euros is known.
         let (amount, currency) = if eur == p.eur_cents { (p.amount_cents, p.currency.as_str()) } else { (eur, "EUR") };
         if eur == 0 {
             return Err(Error::bad("Falta el importe."));
@@ -476,7 +476,7 @@ pub fn answer(c: &mut Connection, today: NaiveDate, who: Actor, id: i64, day: Na
     t.commit()?;
     Ok(())
 }
-/// Quita la respuesta de un día: vuelve a quedar previsto y sin confirmar.
+/// Removes the answer for a day: it goes back to expected and unconfirmed.
 pub fn clear_answer(c: &mut Connection, today: NaiveDate, id: i64, day: NaiveDate) -> Res<()> {
     let t = c.transaction()?;
     let s = sub(&t, id)?;
@@ -501,7 +501,7 @@ fn forget_skip(t: &Connection, id: i64, day: NaiveDate) -> Res<usize> {
     Ok(n)
 }
 
-/// Cobro previsto cercano que todavía no tiene un cobro real.
+/// A nearby expected charge that has no real charge yet.
 fn free_due(t: &Connection, s: &Sub, day: NaiveDate) -> Res<Option<NaiveDate>> {
     let w = Days::new(WINDOW_DAYS as u64);
     let taken = due_taken(t, s.id)?;
@@ -513,7 +513,7 @@ fn drop_provisional(t: &Connection, s: &Sub) -> Res<()> {
     }
     Ok(())
 }
-/// El primer cobro real de una suscripción por confirmar fija su día y deja de ser provisional.
+/// The first real charge of an unconfirmed subscription sets its day, and it stops being provisional.
 fn settle(t: &Connection, s: &Sub, charge: i64, day: NaiveDate) -> Res<()> {
     let mut q = t.prepare("SELECT due_on FROM charges WHERE subscription_id=? AND id<>? AND due_on IS NOT NULL AND status<>'ignored'")?;
     let others = q.query_map([s.id, charge], |r| r.get(0))?.collect::<Result<Vec<NaiveDate>, _>>()?;
@@ -537,16 +537,16 @@ fn charge_result(c: &Connection, id: i64, repeated: bool) -> Res<Value> {
     )?)
 }
 
-// ---------- decisiones ----------
+// ---------- decisions ----------
 
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Resolution {
-    /// Subida: el precio nuevo vale desde este cobro. Fuera de fecha: el cobro es bueno.
+    /// Price rise: the new price applies from this charge. Off schedule: the charge is valid.
     Accept,
-    /// Cuenta el cobro, pero el precio previsto no cambia.
+    /// The charge counts, but the expected price does not change.
     Once,
-    /// Cuenta el cobro y deja apuntado que hay que darse de baja.
+    /// The charge counts, and it is noted that the subscription must be cancelled.
     Cancel,
     Ignore,
     Assign { subscription_id: i64 },
@@ -595,7 +595,7 @@ fn apply(t: &Transaction, p: &Pending, r: &Resolution) -> Res<(&'static str, Str
         }
         Ok(s.name)
     };
-    // El primer cobro real de una provisional fija su importe y su día.
+    // The first real charge of a provisional one sets its amount and day.
     let adopt = |s: &Sub| -> Res<()> {
         if s.estimated {
             drop_provisional(t, s)?;
@@ -646,24 +646,24 @@ fn apply(t: &Transaction, p: &Pending, r: &Resolution) -> Res<(&'static str, Str
     }
 }
 
-// ---------- lecturas ----------
+// ---------- reads ----------
 
-/// Un cobro que de verdad ha salido de la cuenta.
+/// A charge that has really left the account.
 #[derive(Serialize)]
 pub struct Paid {
     pub subscription_id: i64,
     pub day: NaiveDate,
-    /// Tu parte, con el reparto que había entonces.
+    /// Your share, with the split of that time.
     pub cents: i64,
     pub full_cents: i64,
-    /// Lo confirmó la persona y se puede deshacer.
+    /// Confirmed by the person, so it can be undone.
     pub by_hand: bool,
     #[serde(skip)]
     due: Option<NaiveDate>,
     #[serde(skip)]
     review: bool,
 }
-/// Todos los cobros hechos, del más antiguo al más reciente. Los desconocidos o fuera de fecha esperan a que decida la persona.
+/// All charges made, oldest to newest. Unknown or off-schedule ones wait for the person to decide.
 fn paid(c: &Connection) -> Res<Vec<Paid>> {
     let mut q = c.prepare("SELECT c.subscription_id,c.due_on,c.charged_on,c.eur_cents,c.status,c.source,COALESCE(c.share_bp,s.share_bp) FROM charges c JOIN subscriptions s ON s.id=c.subscription_id WHERE c.status='confirmed' OR (c.status='review' AND c.due_on IS NOT NULL) ORDER BY c.charged_on,c.id")?;
     let v = q
@@ -680,14 +680,14 @@ fn paid(c: &Connection) -> Res<Vec<Paid>> {
 pub struct Event {
     pub day: NaiveDate,
     pub subscription_id: i64,
-    /// Tu parte y el cargo entero, que es el que llega a la tarjeta.
+    /// Your share and the full charge, the one that reaches the card.
     pub cents: i64,
     pub full_cents: i64,
-    /// charged, review (cobrado pero por decidir), passed (sin confirmar), skipped (no se cobró) o expected
+    /// charged, review (charged but undecided), passed (unconfirmed), skipped (not charged) or expected
     pub status: &'static str,
 }
 
-/// Cobros reales más los previstos que aún no tienen uno, entre dos fechas.
+/// Real charges plus the expected ones that do not have one yet, between two dates.
 pub fn events(c: &Connection, today: NaiveDate, from: NaiveDate, to: NaiveDate) -> Res<Vec<Event>> {
     let all = subs(c)?;
     let (charges, skipped) = (paid(c)?, skips(c)?);
@@ -711,8 +711,8 @@ pub fn events(c: &Connection, today: NaiveDate, from: NaiveDate, to: NaiveDate) 
     Ok(out)
 }
 
-/// Cobros previstos de los últimos siete días, hoy incluido, que la persona aún no ha confirmado ni negado.
-/// Lo más antiguo sigue en la web: el bot no debe preguntar por meses pasados.
+/// Expected charges from the last seven days, today included, that the person has neither confirmed nor denied.
+/// Older ones stay in the web app: the bot must not ask about past months.
 pub fn unanswered(c: &Connection, today: NaiveDate) -> Res<Value> {
     let all = subs(c)?;
     let v: Vec<Value> = events(c, today, today - Days::new(7), today)?
@@ -726,7 +726,7 @@ pub fn unanswered(c: &Connection, today: NaiveDate) -> Res<Value> {
     Ok(v.into())
 }
 
-/// Todo lo que pinta la web, con el calendario de un año atrás a dos adelante.
+/// Everything the web app draws, with a calendar from one year back to two ahead.
 pub fn overview(c: &Connection, today: NaiveDate) -> Res<Value> {
     let first = today - Days::new(today.day0() as u64);
     let (from, to) = (first - Months::new(12), first + Months::new(24) - Days::new(1));
@@ -772,7 +772,7 @@ pub fn overview(c: &Connection, today: NaiveDate) -> Res<Value> {
     }))
 }
 
-/// Lo que merece un aviso arriba: todo lo que queda este mes, lo de la semana que viene y lo que no llega todos los meses.
+/// What deserves a notice at the top: everything left this month, the coming week and whatever does not arrive every month.
 fn notices(c: &Connection, today: NaiveDate, all: &[Sub], ahead: &[Event]) -> Res<Vec<Value>> {
     let mut q = c.prepare("SELECT key FROM dismissed")?;
     let gone = q.query_map([], |r| r.get(0))?.collect::<Result<Vec<String>, _>>()?;
@@ -783,7 +783,7 @@ fn notices(c: &Connection, today: NaiveDate, all: &[Sub], ahead: &[Event]) -> Re
         let this_month = (e.day.year(), e.day.month()) == (today.year(), today.month());
         let kind = match (s.cancel_requested, s.every_months > 1) {
             (true, _) if days <= 31 => "cancel",
-            // El primer cobro tras la prueba: hay que decidir antes si se sigue.
+            // The first charge after the trial: decide before it whether to continue.
             _ if s.trial && e.day == s.anchor => if days <= 30 { "renew" } else { continue },
             (_, true) if this_month || days <= 30 => "periodic",
             (_, false) if this_month || days <= 7 => "soon",
@@ -804,7 +804,7 @@ pub fn dismiss(c: &Connection, key: &str) -> Res<()> {
     c.execute("INSERT OR IGNORE INTO dismissed VALUES(?)", [key])?;
     Ok(())
 }
-/// Deshace `dismiss`: el aviso vuelve a salir si aún toca.
+/// Undoes `dismiss`: the notice shows again if it is still due.
 pub fn restore_notice(c: &Connection, key: &str) -> Res<()> {
     c.execute("DELETE FROM dismissed WHERE key=?", [key])?;
     Ok(())

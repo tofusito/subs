@@ -1,4 +1,4 @@
-name: Imagen
+name: Image
 on:
   push:
     branches: [main]
@@ -18,9 +18,9 @@ jobs:
     steps:
       - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
-      - run: docker build -t "$IMAGE:${{ matrix.arch }}" . # incluye las pruebas
+      - run: docker build -t "$IMAGE:${{ matrix.arch }}" . # includes the tests
       - if: github.event_name == 'push'
-        run: | # el registro rechaza a veces la primera subida de un paquete nuevo
+        run: | # the registry sometimes rejects the first push of a new package
           for i in 1 2 3 4 5; do
             echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin &&
               docker push "$IMAGE:${{ matrix.arch }}" && exit 0

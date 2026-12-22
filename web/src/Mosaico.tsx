@@ -7,17 +7,17 @@ type Share = { id: string; name: string; color: string; ink: string; v: number }
 const sectorShares = (data: Overview, on: Sub[]): Share[] =>
   data.sectors.map(k => ({ ...k, v: sum(on.filter(s => s.sector_id === k.id), s => s.year_cents) })).filter(k => k.v).sort((a, b) => b.v - a.v);
 
-/* Cómo se escribe una pieza según el hueco que le toca. "corta" es la que no puede enseñar el nombre entero, o las dos cifras si va a medias. */
+/* How to write a tile for the space it gets. "corta" cannot show the full name, or both figures when the cost is split. */
 const face = (s: Sub, w: number, h: number) => {
   const wide = (t: string) => t.length * 7.4, price = s.share_bp < 10000 ? wide(both(...yearly(s))) : 0;
   const text = Math.max(wide(s.name), price), word = Math.max(...s.name.split(" ").map(wide), price);
   return w >= 150 && h >= 140 ? "t" : h >= 80 && w >= text + 20 ? "t sm" : h >= 40 && w >= text + 62 ? "t row" : h >= 60 && w >= word + 62 ? "t row wrap" : h >= 24 && w >= wide(s.name) + Math.max(120, price + 62) ? "t row line" : "corta";
 };
-/** Un año entero de cargo y tu parte. */
+/** A full year of charges and your share. */
 const yearly = (s: Sub): [number, number] => [s.share_bp < 10000 ? (s.eur_cents * 12) / s.every_months : s.year_cents, s.year_cents];
 type Item = { s: Sub; k: Share; v: number };
 const cut = (tiles: Box<Item>[]) => tiles.filter(t => face(t.s, t.w - 4, t.h - 4) === "corta").length;
-/* De tres repartos del sector, gana el que deja más nombres enteros; a igualdad, el más cuadrado. */
+/* Out of three layouts for the sector, the one that keeps the most names whole wins. On a tie, the squarest. */
 const arrange = (subs: Item[], x: number, y: number, w: number, h: number) => {
   const all = sum(subs, i => i.v), sorted = [...subs].sort((a, b) => b.v - a.v);
   const strip = (down: boolean) => { let at = 0; return sorted.map(i => { const p = i.v / all, from = at; at += p; return down ? { ...i, x, y: y + from * h, w, h: p * h } : { ...i, x: x + from * w, y, w: p * w, h }; }); };
@@ -35,7 +35,7 @@ export function Mosaico({ data, on, onOpen }: { data: Overview; on: Sub[]; onOpe
   const shares = sectorShares(data, on), total = sum(on, s => s.year_cents), div = monthly ? 12 : 1, low = shares[shares.length - 1];
   const now = ym(data.today), ids = new Set(on.map(s => s.id));
   const charged = data.events.filter(e => ym(e.day) === now && ids.has(e.subscription_id));
-  // El área sigue al gasto, con un mínimo para que la más barata también se pueda leer y pulsar. El importe escrito es siempre el real.
+  // Area follows spending, with a minimum so the cheapest one can still be read and tapped. The written amount is always the real one.
   const paid = on.filter(s => s.year_cents), px = size.w < 600 ? 10500 : 12000;
   const base = (total * px) / (size.w * size.h || 1), cap = total / (paid.length * 2 || 1);
   const plan = (grow: number) => {
@@ -43,7 +43,7 @@ export function Mosaico({ data, on, onOpen }: { data: Overview; on: Sub[]; onOpe
     const groups = shares.map(k => { const subs = paid.filter(s => s.sector_id === k.id).map(s => ({ s, k, v: Math.max(s.year_cents, floor) })); return { subs, v: sum(subs, i => i.v) }; });
     return squarify(groups, 0, 0, size.w, size.h).flatMap(g => arrange(g.subs, g.x, g.y, g.w, g.h));
   };
-  // Si algún nombre no cabe, prueba con mínimos algo distintos antes de cortarlo.
+  // If a name does not fit, try slightly different minimums before cutting it.
   const tiles = [1, 1.15, 1.3, 1.5, 0.85, 0.7].map(plan).reduce((best, t) => (cut(t) < cut(best) ? t : best));
   tiles.sort((a, b) => a.s.id - b.s.id);
   const lost = on.filter(s => missing(s) && !s.free);

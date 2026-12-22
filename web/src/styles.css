@@ -13,7 +13,7 @@ svg.l{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .wrap{max-width:1320px;margin:0 auto;padding:0 24px 48px}
 .wait{color:var(--mut);animation:in .2s .4s both}
 
-/* Controles */
+/* Controls */
 .x,.nav{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;color:var(--mut);transition:background-color .15s,color .15s}
 .nav{color:inherit}.x:hover,.nav:hover{background:var(--in);color:var(--fg)}.nav:disabled{opacity:.3;cursor:default;background:none}
 .seg{display:inline-flex;background:var(--in);border-radius:12px;padding:4px}
@@ -28,7 +28,7 @@ svg.l{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .ic img,.t img{display:block;border-radius:28%;outline:1px solid rgba(22,35,59,.12);outline-offset:-1px}.ic img{width:100%;height:100%}
 .letter{font:700 calc(var(--s,36px)*.5)/1 Gabarito,sans-serif}
 
-/* Cabecera y avisos */
+/* Header and notices */
 .hd{display:flex;align-items:center;gap:24px;padding:16px 0}.hd .g{font-size:30px;font-weight:700}
 .add{margin-left:auto;display:inline-flex;align-items:center;gap:8px;min-height:44px}
 .av{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:32px}.av>p{font-weight:600}
@@ -37,7 +37,7 @@ svg.l{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .go{display:flex;align-items:center;gap:12px;padding:8px 4px 8px 8px;font-size:15px;line-height:1.3;border-radius:14px;color:var(--mut)}.todo .go{padding-right:16px}
 .go b{display:flex;gap:8px;color:var(--fg);font-weight:600}.go>span:last-child{white-space:nowrap}
 
-/* Mosaico */
+/* Treemap (Mosaico) */
 .top{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 16px;margin-bottom:20px}
 .top h1{font-size:clamp(32px,4vw,54px);letter-spacing:-.03em;font-variant-numeric:tabular-nums}.top p{grid-column:1/-1;color:var(--mut)}
 .map{position:relative;height:max(480px,calc(100vh - 384px));margin:0 -2px}
@@ -52,7 +52,7 @@ svg.l{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .t.wrap div span{white-space:normal;line-height:1.15}.t.line div{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .key{display:flex;gap:8px 32px;flex-wrap:wrap;margin-top:20px}.key li{display:flex;gap:8px;align-items:center}.key i{width:14px;height:14px;border-radius:4px;background:var(--k)}.key b{font-weight:600}
 
-/* Almanaque */
+/* Calendar (Almanaque) */
 .alm{display:grid;grid-template:"side main" auto "side year" 1fr/320px minmax(0,1fr);gap:32px;align-items:start}.alm>section{grid-area:main}.alm>aside{grid-area:side}.alm>.year{grid-area:year}
 .alm h2{font-size:18px;letter-spacing:0;margin-bottom:8px}.year h2{display:flex;justify-content:space-between;gap:16px;margin-bottom:20px}
 .ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:12px}
@@ -78,7 +78,7 @@ svg.l{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .yr i{display:block;background:#94A9C0;border-radius:4px 4px 0 0;height:var(--h);margin-bottom:8px;transition:background-color .15s}.yr button:hover i{background:#7189A4}
 .yr [aria-pressed=true]{font-weight:600}.yr button[aria-pressed=true] i{background:var(--red)}
 
-/* Gastado */
+/* Spent (Gastado) */
 .led{background:#fff;border-radius:16px;overflow:hidden;--row:264px minmax(0,1fr) 96px}
 .ask{display:flex;align-items:center;gap:8px;min-height:64px}.ask>:first-child{flex:1;min-width:0;display:flex;gap:12px;align-items:center;font-weight:600;line-height:1.3}.ask small{display:block;font-weight:400}
 .ask .btn{flex:none;min-width:48px;padding:0 12px}.sheet>.ask{background:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;margin-bottom:20px}.sheet>.ask>span{display:block}.sheet>.ask .btn:not(.pri){background:#fff}
@@ -101,7 +101,7 @@ li .mon i{display:grid;place-items:center;height:36px;border-radius:6px;font:500
 .ask .mine,.hist p .mine{display:inline}
 .link{min-height:44px;font-weight:600}.link:hover{text-decoration:underline;text-underline-offset:3px}
 
-/* Pie */
+/* Footer */
 .off{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:24px}.off>span{font-weight:600}
 .off button{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;background:#fff;border-radius:14px;text-align:left;transition:background-color .15s}.off button:hover{background:#F4F8FC}.off .ic{--s:32px}
 .log{margin-top:24px;max-width:640px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;list-style:none}summary::-webkit-details-marker{display:none}
@@ -111,19 +111,19 @@ summary::after{content:"";width:8px;height:8px;border:solid;border-width:0 2px 2
 .out{margin-top:24px;color:var(--mut)}
 .login{width:min(360px,100%);margin:0 auto;padding:max(48px,18vh) 24px 48px}.login img{display:block;margin-bottom:24px}.login h1{font-size:32px;margin-bottom:24px}.login .danger:empty{display:none}
 
-/* Mensajes de abajo */
+/* Toasts */
 .dock{position:fixed;z-index:1;inset:auto 0 0;padding:0 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:8px;justify-items:center;pointer-events:none}.dock>*{pointer-events:auto}
 .toast{background:var(--fg);color:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(22,35,59,.2);animation:up .3s var(--ease)}
 .toast{display:flex;align-items:center;gap:4px 16px;padding:4px 8px 4px 20px;min-height:52px}.toast span{padding:8px 12px 8px 0}.toast button:not(.x){min-height:44px;padding:0 12px;font-weight:600}
 .err{background:#8E1620}.err .x{color:#fff}.dock :focus-visible{outline-color:#fff;outline-offset:-3px}
 @keyframes up{from{transform:translateY(12px);opacity:0}}@keyframes in{from{opacity:0}}
 
-/* Fichas */
+/* Dialogs */
 dialog{border:0;padding:0;margin:auto;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);border-radius:20px;color:var(--fg);overflow:auto;overscroll-behavior:contain;animation:up .3s var(--ease)}
 dialog::backdrop{background:rgba(22,35,59,.55);animation:in .2s}
 .sheet{padding:24px}dialog header{display:flex;gap:16px;align-items:center;margin-bottom:20px}dialog header .ic{--s:56px}dialog h2{font-size:25px;flex:1;min-width:0;overflow-wrap:anywhere}dialog header .x{align-self:start;margin:-8px -8px 0 0}
 dl{display:grid;grid-template-columns:auto 1fr;gap:12px 16px;margin-bottom:24px}dt{color:var(--mut)}dd{margin:0;font-weight:600;text-align:right}
-/* Ficha de una suscripción */
+/* Subscription card */
 dialog .cover{display:grid;grid-template-columns:1fr auto;gap:0 16px;margin:-24px -24px 20px;padding:24px;box-shadow:inset 0 -1px rgba(22,35,59,.1)}
 .cover>svg,.cover>img,.cover>.letter{width:56px;height:56px;fill:currentColor;display:block;grid-area:1/1}.cover>img{border-radius:28%}.cover>.letter{font-size:56px}
 .cover .x{grid-area:1/2;color:inherit}.cover .x:hover{background:rgba(128,128,128,.25);color:inherit}.cover :focus-visible{outline-color:currentColor}

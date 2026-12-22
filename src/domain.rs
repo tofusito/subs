@@ -1,12 +1,12 @@
-//! Reglas puras: calendario de cobros y reparto de importes. Todo en céntimos enteros.
+//! Pure rules: the charge calendar and how amounts are split. Everything in whole cents.
 use chrono::{Datelike, Months, NaiveDate};
 
-/// Un cobro puede adelantarse o retrasarse estos días y seguir siendo el previsto.
-/// El hueco mínimo entre dos cobros es de 28 días, así que nunca hay dos candidatos.
+/// A charge can arrive this many days early or late and still be the expected one.
+/// Charges are at least 28 days apart, so there are never two candidates.
 pub const WINDOW_DAYS: i64 = 10;
 
-/// Cobros previstos entre `from` y `to`, ambos incluidos. Parte siempre del día original,
-/// de modo que un cobro del 31 vuelve al 31 después de febrero.
+/// Expected charges between `from` and `to`, both included. Always counts from the original day,
+/// so a charge on the 31st goes back to the 31st after February.
 pub fn occurrences(anchor: NaiveDate, every: u32, ended: Option<NaiveDate>, from: NaiveDate, to: NaiveDate) -> Vec<NaiveDate> {
     let last = ended.map_or(to, |e| e.min(to));
     let months = (from.year() - anchor.year()) * 12 + from.month() as i32 - anchor.month() as i32;
@@ -36,7 +36,7 @@ pub fn per_month(cents: i64, every: u32) -> i64 {
     div_round(cents, every as i64)
 }
 
-/// Minúsculas y solo letras o números, para comparar conceptos bancarios.
+/// Lowercase letters and digits only, to compare bank descriptions.
 pub fn normalize(s: &str) -> String {
     s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
 }

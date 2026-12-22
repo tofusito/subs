@@ -34,12 +34,12 @@ CREATE TABLE IF NOT EXISTS activity(
   id INTEGER PRIMARY KEY, day TEXT NOT NULL, actor TEXT NOT NULL, text TEXT NOT NULL
 ) STRICT;
 CREATE TABLE IF NOT EXISTS dismissed(key TEXT PRIMARY KEY) STRICT;
--- Cobros previstos que al final no se cobraron: ni suman ni se vuelve a preguntar por ellos.
+-- Expected charges that never happened: they do not add up and are not asked about again.
 CREATE TABLE IF NOT EXISTS skipped(
   subscription_id INTEGER NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE, due_on TEXT NOT NULL,
   PRIMARY KEY(subscription_id, due_on)
 ) STRICT;
--- Firma los pases de la entrada con contraseña. Cada instalación crea el suyo.
+-- Signs the passes for password sign-in. Each installation creates its own.
 CREATE TABLE IF NOT EXISTS session_key(id INTEGER PRIMARY KEY CHECK(id=1), secret BLOB NOT NULL) STRICT;
 INSERT OR IGNORE INTO session_key VALUES(1, randomblob(32));
 INSERT OR IGNORE INTO sectors VALUES

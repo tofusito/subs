@@ -3,7 +3,7 @@ import type { Ev, Overview, Paid, Sub } from "./api";
 import { Badge, Cross, Dialog, Price, Total } from "./bits";
 import { asText, cents, dayNum, eur, inkFor, longDate, MES, missing, ym } from "./lib";
 
-/** La pregunta de un cobro previsto que ya ha llegado. */
+/** The question about an expected charge whose day has come. */
 export function Ask({ s, e, today, onOpen, onAnswer }: { s: Sub; e: Ev; today: string; onOpen?: () => void; onAnswer: (paid: boolean) => void }) {
   const when = e.day === today ? "hoy" : `el ${longDate(e.day, today)}`, text = <><small>{when[0].toUpperCase() + when.slice(1)}{e.cents > 0 ? <>, <span className="n"><Price full={e.full_cents} mine={e.cents} /></span></> : ", sin importe"}</small></>;
   return (
@@ -15,7 +15,7 @@ export function Ask({ s, e, today, onOpen, onAnswer }: { s: Sub; e: Ev; today: s
   );
 }
 
-/** Los cobros de una suscripción: los meses de alrededor con su día, lo que llevas pagado y la lista. */
+/** A subscription's charges: the surrounding months with their day, what you have paid and the list. */
 export function History({ data, sub, onRemove, onPay }: { data: Overview; sub: Sub; onRemove: (p: Paid) => void; onPay: () => void }) {
   const [all, setAll] = useState(false);
   const paid = data.paid.filter(p => p.subscription_id === sub.id), now = ym(data.today);
@@ -36,7 +36,7 @@ export function History({ data, sub, onRemove, onPay }: { data: Overview; sub: S
   );
 }
 
-/** Apuntar un cobro con otro día u otro importe. */
+/** Record a charge with another day or amount. */
 export function Pay({ data, sub, day, onClose, onSave }: { data: Overview; sub: Sub; day: string; onClose: () => void; onSave: (day: string, eurCents: number) => Promise<void> }) {
   const [on, setOn] = useState(day), [amount, setAmount] = useState(missing(sub) ? "" : asText(sub.eur_cents));
   const [error, setError] = useState(""), [busy, setBusy] = useState(false);

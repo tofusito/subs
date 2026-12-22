@@ -1,12 +1,12 @@
 services:
   subs:
     image: ghcr.io/tofusito/subs:latest
-    build: . # si no hay imagen para tu equipo, se construye aquí
+    build: . # built here if there is no image for your machine
     restart: unless-stopped
     ports:
       - "${PORT:-8080}:8080"
     environment:
-      SUBS_PASSWORD: ${SUBS_PASSWORD:?pon una contraseña en el archivo .env}
+      SUBS_PASSWORD: ${SUBS_PASSWORD:?set a password in the .env file}
       SUBS_BOT_TOKEN: ${SUBS_BOT_TOKEN:-}
       TZ: ${TZ:-Europe/Madrid}
     volumes:

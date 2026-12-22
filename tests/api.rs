@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use subs::{auth::{Access, Password, WebAuth}, router, store, App};
 use tower::ServiceExt;
 
-const TOKEN: &str = "clave-de-prueba-con-mas-de-32-letras";
+const TOKEN: &str = "test-token-with-more-than-32-letters";
 
 fn app(web: WebAuth, bot: Option<&str>) -> Router {
     router(Arc::new(App {
@@ -68,7 +68,7 @@ async fn repeated_charge_is_stored_once() {
     assert_eq!((two["repeated"].clone(), two["charge_id"].clone()), (json!(true), one["charge_id"].clone()));
     let (s, _) = call(&a, "POST", "/bot/charges", charge("m1", "NETFLIX.COM ES", 1499, "2026-12-09")).await;
     assert_eq!(s, StatusCode::CONFLICT);
-    // El mismo cobro visto por otra vía no se suma sin preguntar.
+    // The same charge seen through another source is not added without asking.
     let (_, other) = call(&a, "POST", "/bot/charges", charge("m2", "NETFLIX.COM ES", 1399, "2026-12-09")).await;
     assert_eq!(other["decision_kind"], "unexpected");
     let o = overview(&a).await;
@@ -91,7 +91,7 @@ async fn price_rise_waits_for_the_person() {
     assert_eq!(o["subscriptions"][0]["eur_cents"], 1399);
     assert_eq!(events(&o, "2026-11")[0]["cents"], 1299);
     assert_eq!(events(&o, "2027-01")[0]["cents"], 1399);
-    // Con historial no se borra sin pedirlo: se puede dar de baja.
+    // With history, it is not deleted unless asked: it can be cancelled instead.
     assert_eq!(call(&a, "DELETE", &format!("/api/subscriptions/{id}"), Value::Null).await.0, StatusCode::CONFLICT);
     assert_eq!(call(&a, "PUT", &format!("/api/subscriptions/{id}/active"), json!({"active": false})).await.0, StatusCode::NO_CONTENT);
     let o = overview(&a).await;
@@ -143,11 +143,11 @@ async fn provisional_data_can_be_missing_and_is_fixed_by_edit_or_charge() {
     let mut nube = sub("Nube", 0, 1, "2026-12-05");
     nube["estimated"] = json!(true);
     let id = add(&a, nube.clone()).await;
-    // Editar: el importe corregido vale desde el principio, no desde hoy.
+    // Editing: a corrected amount applies from the start, not from today.
     nube["amount_cents"] = json!(299);
     assert_eq!(call(&a, "PUT", &format!("/api/subscriptions/{id}"), nube).await.0, StatusCode::NO_CONTENT);
     assert_eq!(events(&overview(&a).await, "2026-12")[0]["cents"], 299);
-    // Cobro real antes del día supuesto y con otro importe: al aceptarlo quedan fijados día e importe.
+    // A real charge before the assumed day and with another amount: accepting it sets both day and amount.
     let (_, r) = call(&a, "POST", "/bot/charges", charge("m1", "NUBE", 999, "2026-12-02")).await;
     assert_eq!(r["decision_kind"], "price_change");
     call(&a, "POST", &format!("/api/decisions/{}", r["decision_id"]), json!({"action": "accept"})).await;
@@ -210,7 +210,7 @@ async fn doors_are_closed() {
     for (p, m) in [("/api/overview", "GET"), ("/api/subscriptions/1", "DELETE")] {
         assert_eq!(a.clone().oneshot(raw(p, m, "")).await.unwrap().status(), StatusCode::FORBIDDEN, "{p}");
     }
-    // Sin clave configurada no hay bot, ni siquiera con una clave vacía.
+    // Without a configured token there is no bot, not even with an empty token.
     for auth in ["", "Bearer ", "Bearer x"] {
         for (p, m) in [("/bot/subscriptions", "GET"), ("/bot/charges", "POST"), ("/mcp", "POST")] {
             assert_eq!(a.clone().oneshot(raw(p, m, auth)).await.unwrap().status(), StatusCode::UNAUTHORIZED, "{p}");
@@ -219,7 +219,7 @@ async fn doors_are_closed() {
     let mut r = raw("/api/overview", "GET", "");
     r.headers_mut().insert("cf-access-jwt-assertion", "a.b.c".parse().unwrap());
     assert_eq!(a.oneshot(r).await.unwrap().status(), StatusCode::FORBIDDEN);
-    // La clave del bot no abre la web.
+    // The bot token does not open the web app.
     let empty = serde_json::from_value(json!({"keys": []})).unwrap();
     let a = app(WebAuth::Access(Access::with_keys("equipo.cloudflareaccess.com", "aud".into(), empty)), Some(TOKEN));
     assert_eq!(call(&a, "GET", "/bot/subscriptions", Value::Null).await.0, StatusCode::OK);
@@ -240,17 +240,17 @@ async fn mcp_records_but_cannot_decide() {
     assert_eq!(r["error"]["code"], -32602);
 }
 
-/// Par de claves inventado para esta prueba: no abre nada.
+/// Key pair made up for this test: it opens nothing.
 #[tokio::test]
 async fn access_pass_must_be_ours_and_current() {
     use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
-    let keys = serde_json::from_str(include_str!("solo-pruebas.jwks.json")).unwrap();
+    let keys = serde_json::from_str(include_str!("test-only.jwks.json")).unwrap();
     let a = app(WebAuth::Access(Access::with_keys("equipo.cloudflareaccess.com", "aud".into(), keys)), None);
     let now = chrono::Utc::now().timestamp();
     let pass = |aud: &str, iss: &str, exp: i64, alg: Algorithm| {
         let mut h = Header::new(alg);
         h.kid = Some("k1".into());
-        let key = if alg == Algorithm::HS256 { EncodingKey::from_secret(b"x") } else { EncodingKey::from_rsa_pem(include_bytes!("solo-pruebas.pem")).unwrap() };
+        let key = if alg == Algorithm::HS256 { EncodingKey::from_secret(b"x") } else { EncodingKey::from_rsa_pem(include_bytes!("test-only.pem")).unwrap() };
         encode(&h, &json!({"aud": [aud], "iss": iss, "exp": exp}), &key).unwrap()
     };
     let ours = "https://equipo.cloudflareaccess.com";
@@ -288,7 +288,7 @@ async fn free_trial_counts_nothing_and_asks_before_it_ends() {
         assert_eq!(o["notices"][0]["kind"].as_str(), notice, "{day}");
         assert_eq!(o["year_cents"], 0);
     }
-    // Con precio: cero mientras es gratis, y suma desde el día en que se paga.
+    // With a price: zero while it is free, and it counts from the first paid day.
     s["amount_cents"] = json!(2000);
     for (day, year) in [("2027-03-03", 0), ("2027-03-04", 24000)] {
         let a = on(day);
@@ -355,7 +355,7 @@ async fn only_confirmed_charges_are_spent_and_can_be_undone() {
     let id = add(&a, s).await;
     let o = overview(&a).await;
     assert_eq!((spent(&o), events(&o, "2026-12")[0]["status"].clone()), (0, json!("passed")));
-    // Va a medias: se ve el cargo entero junto a tu parte.
+    // Split cost: the full charge is shown next to your share.
     assert_eq!((events(&o, "2026-12")[0]["full_cents"].clone(), events(&o, "2026-12")[0]["cents"].clone()), (json!(3499), json!(1750)));
 
     for _ in 0..2 {
@@ -365,13 +365,13 @@ async fn only_confirmed_charges_are_spent_and_can_be_undone() {
     assert_eq!(o["paid"], json!([{"subscription_id": id, "day": "2026-12-14", "cents": 1750, "full_cents": 3499, "by_hand": true}]));
     assert_eq!((events(&o, "2026-12").len(), events(&o, "2026-12")[0]["status"].clone()), (1, json!("charged")));
 
-    // Otro importe corrige ese cobro, no el precio.
+    // Another amount corrects that charge, not the price.
     assert_eq!(say(&a, id, "2026-12-14", json!({"paid": true, "eur_cents": 3000})).await, StatusCode::NO_CONTENT);
     let o = overview(&a).await;
     assert_eq!((spent(&o), o["subscriptions"][0]["eur_cents"].clone()), (1500, json!(3499)));
     assert_eq!((events(&o, "2026-12")[0]["full_cents"].clone(), events(&o, "2027-01")[0]["full_cents"].clone()), (json!(3000), json!(3499)));
 
-    // «No» sustituye al «sí», no suma y no vuelve a salir como pendiente.
+    // "No" replaces "yes", does not add up and is not pending again.
     assert_eq!(say(&a, id, "2026-12-14", json!({"paid": false})).await, StatusCode::NO_CONTENT);
     let o = overview(&a).await;
     assert_eq!((spent(&o), events(&o, "2026-12")[0]["status"].clone(), events(&o, "2026-12")[0]["cents"].clone()), (0, json!("skipped"), json!(0)));
@@ -393,11 +393,11 @@ async fn hand_answers_have_limits() {
     assert_eq!(say(&a, id, "2026-12-08", json!({"paid": true, "eur_cents": 0})).await, StatusCode::BAD_REQUEST);
     assert_eq!(say(&a, id, "2026-12-08", json!({"paid": true, "eur_cents": -5})).await, StatusCode::BAD_REQUEST);
     assert_eq!(say(&a, 99, "2026-12-08", json!({"paid": true})).await, StatusCode::NOT_FOUND);
-    // Un cobro anterior a tenerla apuntada sí se puede añadir.
+    // A charge from before it was added can be recorded.
     assert_eq!(say(&a, id, "2026-10-08", json!({"paid": true, "eur_cents": 1299})).await, StatusCode::NO_CONTENT);
-    // Un segundo apunte del mismo cobro no lo duplica.
+    // Recording the same charge twice does not duplicate it.
     assert_eq!(say(&a, id, "2026-10-09", json!({"paid": true})).await, StatusCode::CONFLICT);
-    // Lo que vino del banco no se toca a mano.
+    // What came from the bank is not edited by hand.
     call(&a, "POST", "/bot/charges", charge("m1", "NETFLIX", 1399, "2026-12-08")).await;
     for body in [json!({"paid": true}), json!({"paid": false})] {
         assert_eq!(say(&a, id, "2026-12-08", body).await, StatusCode::CONFLICT);
@@ -423,7 +423,7 @@ async fn a_new_share_does_not_rewrite_what_was_paid() {
     say(&a, id, "2026-12-14", json!({"paid": true})).await;
     let o = overview(&a).await;
     assert_eq!((spent(&o), events(&o, "2026-11")[0]["cents"].clone()), (1500 + 3000, json!(1500)));
-    // Corregir el importe tampoco cambia el reparto de entonces.
+    // Correcting the amount does not change the split of that time either.
     say(&a, id, "2026-11-14", json!({"paid": true, "eur_cents": 2800})).await;
     assert_eq!(spent(&overview(&a).await), 1400 + 3000);
 }
@@ -461,7 +461,7 @@ async fn bot_asks_only_about_recent_unanswered_days() {
     assert_eq!(r["result"]["isError"], true);
 }
 
-/// La base publicada antes de esta versión no tiene la columna del reparto.
+/// The database published before this version has no column for the split.
 #[test]
 fn opens_an_older_database_twice() {
     let dir = std::env::temp_dir().join(format!("subs-antigua-{}.db", std::process::id()));
@@ -501,7 +501,7 @@ async fn password_opens_the_web_and_nothing_else() {
 
     let pass = format!("otra=1; {}", c.split(';').next().unwrap());
     assert_eq!(see(a.clone(), pass.clone()).await, StatusCode::OK);
-    // El pase sobrevive a un reinicio, pero no a otra contraseña ni en otra instalación.
+    // The pass survives a restart, but not another password or another installation.
     assert_eq!(see(door("una frase larga", b"secreto"), pass.clone()).await, StatusCode::OK);
     assert_eq!(see(door("otra frase larga", b"secreto"), pass.clone()).await, StatusCode::UNAUTHORIZED);
     assert_eq!(see(door("una frase larga", b"otro"), pass.clone()).await, StatusCode::UNAUTHORIZED);

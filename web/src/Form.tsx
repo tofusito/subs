@@ -33,7 +33,7 @@ export function Form({ data, sub, from, hint, onSave, onClose }: {
   const file = useRef<HTMLInputElement>(null);
   const [dirty, setDirty] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  // Cualquier edición, también las de botón, vuelve a pedir confirmación antes de cerrar.
+  // Any edit, including the ones made with buttons, asks for confirmation again before closing.
   const touch = () => { setDirty(true); setLeaving(false); };
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -62,7 +62,7 @@ export function Form({ data, sub, from, hint, onSave, onClose }: {
   const wear = (p: Picture) => { touch(); setPicture(p); setIcon(render(p)); setColor(p.ground); };
   async function upload(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
-    e.target.value = ""; // Así se puede volver a elegir la misma.
+    e.target.value = ""; // So the same file can be picked again.
     if (!f) return;
     setOdd("");
     try { wear(await open(f)); } catch (err) { setOdd((err as Error).message); }

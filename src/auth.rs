@@ -1,4 +1,4 @@
-//! Quién entra: la persona, con su contraseña o a través de Cloudflare Access; el bot con su clave, solo a sus rutas.
+//! Who gets in: the person, with a password or through Cloudflare Access; the bot with its token, only to its own routes.
 use crate::store::{Error, Res};
 use axum::http::{header::COOKIE, HeaderMap, StatusCode};
 use jsonwebtoken::{decode, decode_header, encode, jwk::JwkSet, Algorithm, DecodingKey, EncodingKey, Header, Validation};
@@ -8,7 +8,7 @@ use subtle::ConstantTimeEq;
 use tokio::sync::Mutex;
 
 pub enum WebAuth {
-    /// Solo para probar en local.
+    /// Only for local testing.
     Open,
     Access(Access),
     Password(Password),
@@ -34,7 +34,7 @@ impl Access {
         if let Some((at, set)) = &*slot {
             let age = at.elapsed();
             let hit = find(set);
-            // Cloudflare rota las claves: se renuevan cada hora, o antes si llega una desconocida.
+            // Cloudflare rotates its keys: refresh them every hour, or sooner when an unknown one arrives.
             if (hit.is_some() && age < Duration::from_secs(3600)) || age < Duration::from_secs(30) {
                 return hit;
             }
@@ -57,7 +57,7 @@ impl Access {
     }
 }
 const DAYS: i64 = 90;
-/// Una sola contraseña. El pase va firmado con el secreto de la instalación y la propia contraseña: al cambiarla caducan todos.
+/// A single password. The pass is signed with the installation's secret and the password itself, so changing it expires them all.
 pub struct Password {
     password: String,
     key: Vec<u8>,
@@ -75,7 +75,7 @@ impl Password {
         v.set_required_spec_claims(&["exp"]);
         cookies.filter_map(|c| c.trim().strip_prefix("subs=")).any(|t| decode::<serde_json::Value>(t, &DecodingKey::from_secret(&self.key), &v).is_ok())
     }
-    /// Los intentos van de uno en uno y cada fallo cuesta un segundo: no se puede ir probando deprisa.
+    /// Attempts go one at a time and each failure costs a second, so guessing is slow.
     pub async fn enter(&self, given: &str, h: &HeaderMap) -> Res<String> {
         let _turn = self.turn.try_lock().map_err(|_| Error(StatusCode::TOO_MANY_REQUESTS, "Espera un momento y prueba otra vez.".into()))?;
         if !bool::from(self.password.as_bytes().ct_eq(given.as_bytes())) {
@@ -88,7 +88,7 @@ impl Password {
         Ok(cookie(&pass, DAYS * 86_400, h))
     }
 }
-/// `Secure` solo detrás de HTTPS: en una red de casa sin él, el navegador rechazaría el pase.
+/// `Secure` only behind HTTPS: on a home network without it, the browser would reject the pass.
 pub fn cookie(pass: &str, seconds: i64, h: &HeaderMap) -> String {
     let https = h.get("x-forwarded-proto").is_some_and(|v| v.as_bytes().starts_with(b"https"));
     format!("subs={pass}; Path=/api; Max-Age={seconds}; HttpOnly; SameSite=Strict{}", if https { "; Secure" } else { "" })
@@ -101,7 +101,7 @@ impl WebAuth {
                 Some(t) => a.valid(t).await,
                 None => false,
             },
-            // 401 y no 403: la web enseña la pantalla de entrada.
+            // 401 and not 403: the web app shows the sign-in screen.
             WebAuth::Password(p) => return if p.valid(h) { Ok(()) } else { Err(Error(StatusCode::UNAUTHORIZED, "Entra con tu contraseña.".into())) },
         };
         if ok { Ok(()) } else { Err(Error(StatusCode::FORBIDDEN, "Tu sesión ha caducado. Recarga la página.".into())) }

@@ -11,32 +11,32 @@ export const Glyph = ({ icon, name }: Look) =>
 export const Badge = ({ s, unsure }: { s: Look & { color: string; ink: string }; unsure?: boolean }) => (
   <span className={unsure ? "ic unsure" : "ic"} style={{ "--c": s.color, "--i": s.ink } as React.CSSProperties}><Glyph {...s} /></span>
 );
-/** Como `both`, con tu parte en letra pequeña. */
+/** Like `both`, with your share in small print. */
 export const Price = ({ full, mine, d }: { full: number; mine: number; d?: number }) => <>{eur(full, d)}{full !== mine && <> <small className="mine">({eur(mine, d)})</small></>}</>;
-/** Lo mismo con la suma de varios cobros. */
+/** The same for the sum of several charges. */
 export const Total = ({ of, d }: { of: { cents: number; full_cents: number }[]; d?: number }) => <Price full={sum(of, e => e.full_cents)} mine={sum(of, e => e.cents)} d={d} />;
 export const Line = ({ d }: { d: string }) => <svg className="l" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 export const Cross = () => <Line d="M6 6l12 12M18 6L6 18" />;
 
-/** Recuerda en este navegador la última elección. Sin almacenamiento, funciona igual pero no la recuerda. */
+/** Remembers the last choice in this browser. Without storage it still works, it just does not remember. */
 export function useSaved<T extends string>(key: string, options: readonly T[]) {
   const [value, set] = useState<T>(() => { try { return options.find(o => o === localStorage.getItem(key)) ?? options[0]; } catch { return options[0]; } });
-  return [value, (v: T) => { set(v); try { localStorage.setItem(key, v); } catch { /* no se recuerda */ } }] as const;
+  return [value, (v: T) => { set(v); try { localStorage.setItem(key, v); } catch { /* not remembered */ } }] as const;
 }
 
-/** `cover` pinta la cabecera con el color de la suscripción. `write` lleva el cursor al primer campo. Si no, el foco va al título y en el móvil no salta el teclado. */
+/** `cover` paints the header in the subscription's color. `write` puts the cursor in the first field. Otherwise focus goes to the title, so the keyboard does not pop up on phones. */
 export function Dialog({ title, onClose, children, head, write, cover }: { title: string; onClose: () => void; children: ReactNode; head?: ReactNode; write?: boolean; cover?: { color: string; ink: string; body: ReactNode } }) {
   const ref = useRef<HTMLDialogElement>(null);
-  // Con useLayoutEffect se cierra antes de salir de la página, y el foco vuelve a donde estaba.
+  // useLayoutEffect closes it before it leaves the page, so focus returns to where it was.
   useLayoutEffect(() => {
     const d = ref.current!;
     if (!d.open) d.showModal();
     d.querySelector<HTMLElement>(write ? "input" : "h2")?.focus();
     return () => d.close();
   }, []);
-  // Se cierra pulsando fuera solo si también se empezó a pulsar fuera: así no se pierde un formulario al seleccionar texto.
+  // A click outside closes it only if the press also started outside, so selecting text never loses a form.
   const down = useRef(false);
-  // Tras varios Escape o «atrás» seguidos, el navegador lo cierra sin dejar evitarlo. Si había algo que confirmar, se vuelve a abrir donde estaba.
+  // After several Escape or back presses in a row, the browser closes it and cannot be stopped. If something needed confirming, it reopens where it was.
   const held = useRef<HTMLElement>(null);
   const forced = () => {
     if (!ref.current || ref.current.open) return;

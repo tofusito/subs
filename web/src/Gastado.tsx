@@ -4,7 +4,7 @@ import { Ask } from "./Cobros";
 import { Badge, Line } from "./bits";
 import { cap, eur, MES, sum, ym } from "./lib";
 
-/** Lo que ya ha salido de la cuenta, en una sola hoja: una fila por suscripción, una columna por mes. Lo previsto no suma hasta que se confirma. */
+/** What has already left the account, on a single sheet: one row per subscription, one column per month. Expected charges do not count until confirmed. */
 export function Gastado({ data, onOpen, onAnswer }: { data: Overview; onOpen: (s: Sub) => void; onAnswer: (s: Sub, e: Ev, paid: boolean) => void }) {
   const now = +data.today.slice(0, 4), of = (d: string) => +d.slice(0, 4);
   const [year, setYear] = useState(now), [month, setMonth] = useState<number | null>(null), [sector, setSector] = useState(""), [turn, setTurn] = useState(0);
@@ -13,7 +13,7 @@ export function Gastado({ data, onOpen, onAnswer }: { data: Overview; onOpen: (s
   const pending = pendingOf(data), waiting = pending.filter(e => of(e.day) === year);
   const ask = pending[turn % (pending.length || 1)], asked = ask && data.subscriptions.find(s => s.id === ask.subscription_id);
 
-  // Un año a medias se compara con el anterior hasta el mismo día, y solo si aquel está apuntado desde enero.
+  // A year in progress is compared with the previous one up to the same day, and only if that one is recorded from January.
   const before = (data.paid[0]?.day ?? "") <= `${year - 1}-01-31` ? data.paid.filter(p => of(p.day) === year - 1) : [], until = year === now ? data.today.slice(5) : "12-31";
   const diff = total - sum(before.filter(p => p.day.slice(5) <= until), p => p.cents);
 

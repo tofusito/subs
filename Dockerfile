@@ -11,8 +11,8 @@ WORKDIR /src
 COPY Cargo.* ./
 RUN mkdir src && touch src/lib.rs && echo 'fn main(){}' > src/main.rs
 
-# Pruebas y programa se compilan a la vez, con las dependencias aparte para que un cambio propio no las repita.
-# Sin pruebas en verde no hay imagen: la final copia su marca.
+# Tests and app compile in parallel, with dependencies in their own layer so a code change does not rebuild them.
+# No passing tests, no image: the final stage copies their marker.
 FROM src AS checks
 RUN cargo test --locked --no-run
 COPY src src
@@ -27,7 +27,7 @@ RUN touch src/lib.rs src/main.rs && cargo build --release --locked
 FROM alpine:3.23
 RUN adduser -D -u 1000 subs && mkdir /data && chown subs /data
 COPY --from=app /src/target/release/subs /app/subs
-COPY --from=checks /ok /app/pruebas-ok
+COPY --from=checks /ok /app/tests-ok
 COPY --from=web /web/dist /app/web
 USER subs
 VOLUME /data

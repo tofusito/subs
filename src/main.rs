@@ -4,7 +4,7 @@ use std::{env, fs, path::Path, sync::{Arc, Mutex}, time::Duration};
 type Any = Box<dyn std::error::Error>;
 const COPIES: usize = 14;
 
-/// Una copia al día, coherente aunque haya escrituras, y se guardan las 14 últimas.
+/// One backup a day, consistent even during writes. The last 14 are kept.
 fn backup(app: &App, dir: &Path) -> Result<(), Any> {
     fs::create_dir_all(dir)?;
     let target = dir.join(format!("subs-{}.db", app.today()));
@@ -29,7 +29,7 @@ fn backup(app: &App, dir: &Path) -> Result<(), Any> {
 async fn main() -> Result<(), Any> {
     let var = |k: &str| env::var(k).ok().filter(|v| !v.is_empty());
     let dev = var("SUBS_DEV").as_deref() == Some("1");
-    // Cada clave se da directamente o en un archivo: NOMBRE o NOMBRE_FILE.
+    // Each secret is given directly or in a file: NAME or NAME_FILE.
     let secret = |k: &str| match var(&format!("{k}_FILE")) {
         Some(f) => fs::read_to_string(f).map(|s| Some(s.trim().to_string())),
         None => Ok(var(k)),

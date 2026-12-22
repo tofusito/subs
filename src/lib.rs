@@ -31,7 +31,7 @@ impl App {
     pub fn today(&self) -> NaiveDate {
         self.fixed_today.unwrap_or_else(|| Utc::now().with_timezone(&self.tz).date_naive())
     }
-    /// Cada escritura va en una transacción, así que un pánico no deja datos a medias.
+    /// Every write runs in a transaction, so a panic leaves no partial data.
     pub fn db(&self) -> MutexGuard<'_, Connection> {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -91,7 +91,7 @@ struct Active {
 }
 async fn set_active(State(a): S, Path(id): Path<i64>, Json(b): Json<Active>) -> Res<StatusCode> {
     let t = a.today();
-    // Ayer: un cobro previsto para hoy tampoco cuenta ya.
+    // Yesterday: a charge expected today no longer counts either.
     store::end_sub(&mut a.db(), t, id, if b.active { None } else { t.pred_opt() })?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -153,7 +153,7 @@ pub fn router(app: Arc<App>, web_dir: &str) -> Router {
         .route("/decisions/{id}", post(resolve))
         .route("/notices/dismiss", post(dismiss).delete(restore_notice))
         .layer(from_fn_with_state(app.clone(), web_guard))
-        // Lo único de la web que se puede llamar sin pase.
+        // The only part of the web app that can be called without a pass.
         .route("/session", post(enter).delete(leave));
     let bot = Router::new()
         .route("/bot/subscriptions", get(bot_subs))

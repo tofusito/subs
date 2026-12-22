@@ -1,11 +1,11 @@
 import { inkFor } from "./lib";
 
-/** Lado del icono final. El mayor en pantalla mide 60 px, a triple densidad 180. */
+/** Side of the final icon. The largest on screen is 60 px, 180 at triple density. */
 const SIDE = 192, WORK = 512, MAX_CHARS = 32000, DARK = "#16233B";
 type Rgb = [number, number, number];
 export type Picture = {
   art: HTMLCanvasElement; box: { x: number; y: number; w: number; h: number };
-  /** Hueco que ocupa al encajar: un logo respira, una foto llega al borde. */
+  /** Space it takes when fitted: a logo gets breathing room, a photo reaches the edge. */
   size: number; fill: boolean; ground: string; grounds: string[];
 };
 
@@ -22,7 +22,7 @@ function read(file: File) {
   });
 }
 
-/** Lee la imagen, le quita los márgenes y decide cómo queda mejor en un cuadrado. */
+/** Reads the image, trims its margins and decides how it looks best in a square. */
 export async function open(file: File): Promise<Picture> {
   if (!file.type.startsWith("image/")) throw new Error("Eso no es una imagen");
   if (file.size > 20e6) throw new Error("La imagen pasa de 20 MB");
@@ -51,19 +51,19 @@ export async function open(file: File): Promise<Picture> {
   const base = { art, box, grounds: [] as string[] };
   if (plain && n) return { ...base, size: 0.72, fill: false, ground: hex([...corners[0]].slice(0, 3) as Rgb) };
   if (!clear) return { ...base, size: 1, fill: true, ground: own };
-  // Un icono de aplicación ya trae su fondo y solo le faltan las esquinas: se rellenan con el color de su borde.
+  // An app icon already has its background and only lacks the corners: fill them with its edge color.
   const ratio = box.w / box.h;
   if (n / (box.w * box.h) > 0.85 && ratio > 0.95 && ratio < 1.05) {
     const e = at(x0 + (box.w >> 1), y0 + Math.min(4, box.h >> 1));
     return { ...base, size: 1, fill: true, ground: hex([e[0], e[1], e[2]]) };
   }
-  // Un logo suelto va sobre blanco, o sobre oscuro si es muy claro. El tercer fondo es una versión suave de su color.
+  // A bare logo goes on white, or on dark if it is very light. The third background is a soft version of its color.
   const pale = lum(own) > 0.6, soft = hex((total.map(v => 255 - (255 - v / n) * 0.2)) as Rgb);
   return { ...base, size: 0.72, fill: false, ground: pale ? DARK : "#FFFFFF", grounds: [...new Set(["#FFFFFF", pale ? own : soft, DARK, "#24406E"])] };
 }
 const lum = (c: string) => (inkFor(c) === "#FFFFFF" ? 0 : [1, 3, 5].reduce((t, i, n) => t + (parseInt(c.slice(i, i + 2), 16) / 255) * [0.2126, 0.7152, 0.0722][n], 0));
 
-/** El icono listo para guardar: cuadrado, con su fondo y de pocos KB. */
+/** The icon ready to save: square, with its background and only a few KB. */
 export function render({ art, box, size, fill, ground }: Picture): string {
   const c = document.createElement("canvas"), g = c.getContext("2d")!;
   c.width = c.height = SIDE;
@@ -72,7 +72,7 @@ export function render({ art, box, size, fill, ground }: Picture): string {
   const k = fill ? SIDE / Math.min(box.w, box.h) : (SIDE * size) / Math.max(box.w, box.h), w = box.w * k, h = box.h * k;
   g.imageSmoothingQuality = "high";
   g.drawImage(art, box.x, box.y, box.w, box.h, (SIDE - w) / 2, (SIDE - h) / 2, w, h);
-  // Safari no sabe guardar WebP y devuelve otra cosa: ahí va en JPEG.
+  // Safari cannot save WebP and returns something else: use JPEG there.
   const kind = c.toDataURL("image/webp").startsWith("data:image/webp") ? "image/webp" : "image/jpeg";
   let out = "";
   for (const q of [0.9, 0.75, 0.6, 0.4, 0.2]) if ((out = c.toDataURL(kind, q)).length <= MAX_CHARS) break;

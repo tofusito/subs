@@ -1,4 +1,4 @@
-//! Servidor MCP mínimo por HTTP, sin sesión: las mismas operaciones que la API del bot.
+//! Minimal MCP server over HTTP, without sessions: the same operations as the bot API.
 use crate::store::{self, Actor, Answer, ChargeInput, Error};
 use chrono::{Months, NaiveDate};
 use rusqlite::Connection;
@@ -48,7 +48,7 @@ struct Reply {
 
 pub fn subscriptions(c: &Connection, today: NaiveDate) -> Result<Value, Error> {
     let mut all = store::overview(c, today)?["subscriptions"].take();
-    // Al bot no le sirve una imagen y le ocuparía mucho sitio.
+    // An image is no use to the bot and would take up a lot of room.
     for s in all.as_array_mut().into_iter().flatten() {
         if s["icon"].as_str().is_some_and(|i| i.starts_with("data:")) {
             s["icon"] = json!("propio");
@@ -61,7 +61,7 @@ pub fn upcoming(c: &Connection, today: NaiveDate) -> Result<Value, Error> {
     Ok(json!(e.into_iter().filter(|e| e.status == "expected").collect::<Vec<_>>()))
 }
 
-/// `None` para las notificaciones, que no llevan respuesta.
+/// `None` for notifications, which get no response.
 pub fn handle(c: &mut Connection, today: NaiveDate, msg: &Value) -> Option<Value> {
     let id = msg.get("id")?.clone();
     let result = match msg["method"].as_str().unwrap_or("") {

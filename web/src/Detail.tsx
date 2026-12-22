@@ -4,10 +4,10 @@ import { Ask, History } from "./Cobros";
 import { Dialog, Glyph, Price } from "./bits";
 import { cadence, cap, dayNum, days, eur, inkFor, longDate, MES, missing, sum, weekday, ym } from "./lib";
 
-/** «hoy», «mañana», «en 12 días», «en 5 meses». */
+/** "today", "tomorrow", "in 12 days", "in 5 months". */
 const until = (d: string, today: string) => { const n = days(today, d), m = Math.round(n / 30.4); return n <= 0 ? "hoy" : n === 1 ? "mañana" : n < 60 ? `en ${n} días` : m < 24 ? `en ${m} meses` : `en ${Math.round(m / 12)} años`; };
 
-/** La ficha de una suscripción: cuánto cuesta, cuándo toca, qué llevas pagado. Se edita o se borra. */
+/** A subscription's card: what it costs, when it is due and what you have paid. Edit or delete it from here. */
 export function Detail({ data, sub, onClose, onEdit, onActive, onDelete, onAnswer, onRemove, onPay }: {
   data: Overview; sub: Sub; onClose: () => void; onEdit: () => void; onActive: (active: boolean) => void; onDelete: (withCharges: boolean) => Promise<void>;
   onAnswer: (e: Ev, paid: boolean) => void; onRemove: (p: Paid) => void; onPay: () => void;
@@ -17,7 +17,7 @@ export function Detail({ data, sub, onClose, onEdit, onActive, onDelete, onAnswe
   const priced = !missing(sub), shared = sub.share_bp < 10000, year = (sub.eur_cents * 12) / sub.every_months, counts = sub.active && priced && !sub.free;
   const total = sum(data.subscriptions.filter(s => s.active), s => s.year_cents), sector = data.sectors.find(k => k.id === sub.sector_id);
   const paid = data.paid.filter(p => p.subscription_id === sub.id).length, kept = paid > 0 || data.decisions.some(d => d.subscription_id === sub.id);
-  // Una subida ya anunciada: el primer cobro previsto que no cuesta lo de ahora.
+  // An announced price rise: the first expected charge that differs from today's price.
   const change = counts ? data.events.find(e => e.subscription_id === sub.id && e.status === "expected" && e.full_cents !== sub.eur_cents) : undefined;
   const day = sub.free ? sub.anchor : sub.active ? sub.next_on : null, price = <Price full={sub.eur_cents} mine={sub.mine_cents} />;
   const remove = async () => { setBusy(true); setError(""); try { await onDelete(kept); } catch (e) { setError((e as Error).message); setBusy(false); } };
