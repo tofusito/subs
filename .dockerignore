@@ -1,0 +1,9 @@
+web/node_modules
+web/dist
+target
+*.db*
+.env
+.git
+.github
+docs
+*.md
